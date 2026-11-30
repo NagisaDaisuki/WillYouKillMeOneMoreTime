@@ -1,5 +1,6 @@
 #include "xvideoview.h"
 #include "xsdl.h"
+#include "xtools.h"
 extern "C" {
 #include <libavcodec/avcodec.h>
 }

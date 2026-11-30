@@ -20,7 +20,7 @@ int main(int argc, char* argv[])
 {
 	// 使用说明
 	char usage[256] = "使用：124_test_xformat 输入文件 输出文件 开始时间（秒） 结束时间（秒） 视频宽度(px) 视频高度(px)\n";
-	const char* example = "例子：124_text_xformat Pensil.mp4 Pensil_output.mp4 1280 720\n\n\n";
+	const char* example = "例子：124_text_xformat Pensil.mp4 Pensil_output.mp4 10 30 1280 720\n\n\n";
 	strncat(usage,example,strlen(example));
 	fputs(usage, stdout);
 	
