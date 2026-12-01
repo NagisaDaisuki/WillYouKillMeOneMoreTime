@@ -31,6 +31,9 @@ public:
 	/// <returns>是否成功</returns>
 	bool CopyPara(int stream_index, AVCodecParameters* dst);
 	bool CopyPara(int stream_index, AVCodecContext* dst);
+	
+	// 返回智能指针，复制视频参数
+	std::shared_ptr<XPara> CopyVideoPara();
 
 	/// <summary>
 	/// 设置上下文，并且清理上次设置的值，如果传递NULL相当于

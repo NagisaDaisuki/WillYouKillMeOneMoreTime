@@ -14,6 +14,17 @@ public:
 	/// <param name="timeout_ms">超时时间 单位(ms)</param>
 	/// <returns></returns>
 	bool Open(std::string url, int timeout_ms = 1000);
+
+	/// <summary>
+	/// 复制视频参数, 在 demux_ 成功打开
+	/// 后调用直接复制视频参数
+	/// </summary>
+	/// <returns></returns>
+	std::shared_ptr<XPara> CopyVideoPara() 
+	{
+		return demux_.CopyVideoPara();
+	}
+
 private:
 	XDemux demux_;
 	std::string url_;

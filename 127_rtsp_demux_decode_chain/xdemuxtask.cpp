@@ -37,6 +37,9 @@ void XDemuxTask::Main()
 			std::this_thread::sleep_for(std::chrono::milliseconds(1));
 			continue;
 		}
+		std::cout << "." << std::flush;
+		Next(pkt); // 成功解封装得到 pkt时调用责任链下一个节点Do函数处理
+		av_packet_unref(pkt); // 引用计数减一
 		std::this_thread::sleep_for(std::chrono::milliseconds(1));
 	}
 	

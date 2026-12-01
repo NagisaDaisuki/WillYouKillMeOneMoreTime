@@ -3,6 +3,7 @@
 #include <chrono>
 #include "xtools.h"
 #include "xdemuxtask.h"
+#include "xdecodetask.h"
 //class TestThread : public XThread {
 //public:
 //	void Main()
@@ -27,20 +28,29 @@ int main(int argc, char* argv[])
 	tt.Start();
 	std::this_thread::sleep_for(std::chrono::seconds(3));
 	tt.Stop();*/
-	XDemuxTask det;
-	if (!det.Open(LIVE))
-		if (!det.Open(LIVE_HEVC))
-			if (!det.Open(LIVE_AV1))
+	XDemuxTask demux_task;
+	if (!demux_task.Open(LIVE))
+		if (!demux_task.Open(LIVE_HEVC))
+			if (!demux_task.Open(LIVE_AV1))
 				return -1;
 			else
-				det.Open(LIVE_AV1);
+				demux_task.Open(LIVE_AV1);
 		else
-			det.Open(LIVE_HEVC);
+			demux_task.Open(LIVE_HEVC);
 	else
-		det.Open(LIVE);
+		demux_task.Open(LIVE);
+	
+	auto para = demux_task.CopyVideoPara();
+	XDecodeTask decode_task;
+	if (!decode_task.Open(para->para))
+		return -1;
+	// 解码器打开后，设定解封装的下一个责任链对象
+	demux_task.set_next(&decode_task);
 
-	det.Start();
+	demux_task.Start();
+	decode_task.Start();
 	getchar();
-	det.Stop();
+	decode_task.Stop();
+	demux_task.Stop();
 	return EXIT_SUCCESS;
 }
