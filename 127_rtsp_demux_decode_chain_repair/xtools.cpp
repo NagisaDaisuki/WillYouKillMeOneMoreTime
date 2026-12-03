@@ -1,13 +1,21 @@
-#include "xtools.h"
-#include <sstream>
+﻿#include "xtools.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavutil/error.h>
 }
 
-#pragma comment(lib, "avcodec.lib")
-#pragma comment(lib, "avformat.lib")
+// 打印 FFmpeg 错误码
+// 【修复】原来定义在 xcodec.cpp，但 xtools.cpp / xformat.cpp / xdemux.cpp 都在调用它。
+// 那是"隐藏依赖"：能不能链接上取决于链接顺序和文件是否被编进工程。
+// 现在挪到工具层（它本来就是工具函数），声明在 xtools.h，任何文件都能直接用。
+void PrintErr(int err)
+{
+	char buf[1024] = { 0 };
+	av_strerror(err, buf, sizeof(buf) - 1);
+	std::cerr << buf << std::endl;
+}
 
 // ---------------------------------------------------------------------------
 // 【修复】MSleep / NowMs 原来用 clock() 实现。

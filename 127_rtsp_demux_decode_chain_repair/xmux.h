@@ -1,8 +1,8 @@
-#pragma once
+ï»¿#pragma once
 #include "xformat.h"
 
 /// <summary>
-/// Ã½Ìå·â×°Àà
+/// åª’ä½“å°è£…ç±»
 /// </summary>
 
 class XMux :
@@ -10,22 +10,22 @@ class XMux :
 {
 public:
     /// <summary>
-    /// ´ò¿ª·â×°
+    /// æ‰“å¼€å°è£…
     /// </summary>
-    /// <param name="url">µØÖ·</param>
+    /// <param name="url">åœ°å€</param>
     /// <returns></returns>
     static AVFormatContext* Open(const char* url);
     
     /// <summary>
-    /// Ğ´ÈëÍ·²¿ĞÅÏ¢
+    /// å†™å…¥å¤´éƒ¨ä¿¡æ¯
     /// </summary>
-    /// <returns>Ğ´Èë³É¹¦·µ»Ø true</returns>
+    /// <returns>å†™å…¥æˆåŠŸè¿”å› true</returns>
     bool WriteHeader();
 
     /// <summary>
-    /// Ğ´ÈëPkt
+    /// å†™å…¥Pkt
     /// </summary>
-    /// <param name="pkt">ÒªĞ´ÈëµÄ</param>
+    /// <param name="pkt">è¦å†™å…¥çš„</param>
     /// <returns></returns>
     bool Write(AVPacket* pkt);
 

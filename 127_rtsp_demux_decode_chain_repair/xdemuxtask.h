@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "xtools.h"
 #include "xdemux.h"
 class XDemuxTask : public XThread

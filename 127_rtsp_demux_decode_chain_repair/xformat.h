@@ -1,22 +1,20 @@
-#pragma once
-#include <mutex>
-#include <atomic>
+﻿#pragma once
+
+// 【修复-依赖】这里只需要 xtools.h：
+//   · std::mutex / std::atomic / std::shared_ptr 都由 xtools.h 统一引入
+//   · AVFormatContext / AVCodecParameters / AVCodecContext 已在 xtools.h 前置声明
+//   · PrintErr / BERR 原来是本文件里又声明了一遍（和 xcodec.h 重复），
+//     定义却在 xcodec.cpp —— 典型的"声明与实现分居两地"，
+//     任何只 include xformat.h 的文件都可能链接失败。现已收口到 xtools.h。
 #include "xtools.h"
 
-// 前置声明
-struct AVFormat;
-struct AVFormatContext;
-struct AVCodecParameters;
-struct AVPacket;
-struct AVCodecContext;
-
+// 【注意】这个结构体只是 AVRational 的 1:1 复刻（{num, den}），
+// 之所以不直接用 AVRational，是为了让头文件不必 include libavutil/rational.h，
+// 保持"头文件零 FFmpeg 依赖"这条规则。两者内存布局一致，可以安全赋值。
 struct XRational { // 1:1 复刻 
 	int num;	// Numerator
 	int den;	// Denominator
 };
-
-void PrintErr(int err);
-#define BERR(err) if (err!=0) {PrintErr(err);return 0;} // 返回0 false
 
 /// <summary>
 /// 封转和解封转的基类

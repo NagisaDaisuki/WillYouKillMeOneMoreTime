@@ -4,18 +4,6 @@
 #include "xtools.h"
 #include "xdemuxtask.h"
 #include "xdecodetask.h"
-//class TestThread : public XThread {
-//public:
-//	void Main()
-//	{
-//		LOGDEBUG("TestThread Main begin")
-//		while (!is_exit_) 
-//		{
-//			std::this_thread::sleep_for(std::chrono::milliseconds(1));
-//		}
-//		LOGDEBUG("TestThread Main end")
-//	}
-//};
 
 #define LIVE "rtsp://10.132.136.202:8554/live"
 #define LIVE_HEVC "rtsp://10.132.136.202:8554/live_hevc"
@@ -24,10 +12,6 @@
 int main(int argc, char* argv[])
 {
 	
-	/*TestThread tt;
-	tt.Start();
-	std::this_thread::sleep_for(std::chrono::seconds(3));
-	tt.Stop();*/
 	XDemuxTask demux_task;
 	if (!demux_task.Open(LIVE))
 		if (!demux_task.Open(LIVE_HEVC))

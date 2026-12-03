@@ -1,27 +1,21 @@
-#ifndef XVIDEO_VIEW_H
+ï»¿#ifndef XVIDEO_VIEW_H
 #define XVIDEO_VIEW_H
-#include <mutex>
+// ã€ä¿®å¤-ä¾èµ–ã€‘åŸæ¥è¿™é‡Œè‡ªå·±åˆå£°æ˜äº†ä¸€é MSleep()/NowMs()ï¼ˆå’Œ xtools.h å†²çªï¼‰ï¼Œ
+// è¿˜å•ç‹¬å‰ç½®å£°æ˜äº† AVFrameã€‚ç°åœ¨ç»Ÿä¸€ä» xtools.h å–ï¼Œ
+// é¿å…å‡ºç°"ä¸¤ä¸ªå£°æ˜ã€å…¶ä¸­ä¸€ä¸ªæ˜¯ clock() ç‰ˆæœ¬"çš„é‡å¤å®šä¹‰é“¾æ¥é”™è¯¯ã€‚
+#include "xtools.h"
 #include <fstream>
-// Ç°ÏòÉùÃ÷
-struct AVFrame;
-
-
-// ×Ô¶¨ÒåË¯Ãßº¯Êı
-void MSleep(unsigned int ms);
-
-// »ñÈ¡µ±Ç°Ê±¼äº¯Êı
-long long NowMs();
 
 //////////////////////////////////
-//// ÊÓÆµäÖÈ¾½Ó¿ÚÀà
-//// Òş²ØSDLÊµÏÖ
-//// äÖÈ¾·½°¸¿ÉÌæ´ú
-//// Ïß³Ì°²È«
+//// è§†é¢‘æ¸²æŸ“æ¥å£ç±»
+//// éšè—SDLå®ç°
+//// æ¸²æŸ“æ–¹æ¡ˆå¯æ›¿ä»£
+//// çº¿ç¨‹å®‰å…¨
 //////////////////////////////////
 class XVideoView
 {
 public:
-	enum PixFormat // Ã¶¾ÙÖµºÍ ffmpeg ÖĞµÄÖµÒ»ÖÂ
+	enum PixFormat // æšä¸¾å€¼å’Œ ffmpeg ä¸­çš„å€¼ä¸€è‡´
 	{
 		YUV420P = 0,
 		RGBA = 26,
@@ -37,26 +31,26 @@ public:
 		DIRECTX
 	};
 
-	virtual ~XVideoView();	// ĞéÎö¹¹º¯Êı
+	virtual ~XVideoView();	// è™šææ„å‡½æ•°
 
-	// ¾²Ì¬³ÉÔ±º¯Êı´´½¨Àà¶ÔÏó
+	// é™æ€æˆå‘˜å‡½æ•°åˆ›å»ºç±»å¯¹è±¡
 	static XVideoView* Create(RenderType type = SDL);
 	/////////////////////////////////////////
-	//// ³õÊ¼»¯äÖÈ¾´°¿Ú Ïß³Ì°²È«
-	//// @para w ´°¿Ú¿í¶È
-	//// @para h ´°¿Ú¸ß¶È
-	//// @para fmt ÏñËØ¸ñÊ½
-	//// @return ÊÇ·ñ´´½¨³É¹¦
+	//// åˆå§‹åŒ–æ¸²æŸ“çª—å£ çº¿ç¨‹å®‰å…¨
+	//// @para w çª—å£å®½åº¦
+	//// @para h çª—å£é«˜åº¦
+	//// @para fmt åƒç´ æ ¼å¼
+	//// @return æ˜¯å¦åˆ›å»ºæˆåŠŸ
 	/////////////////////////////////////////
 	virtual bool Init(int w, int h, 
 		PixFormat fmt = RGBA) = 0;
 	
 	/////////////////////////////////////////
-	//// äÖÈ¾Í¼Ïñ Ïß³Ì°²È«
-	//// @para data äÖÈ¾µÄ¶ş½øÖÆÍ¼ÏñÊı¾İ
-	//// @para linesize Í¼ÏñÃ¿ĞĞ×Ö½ÚÊı, ¶ÔÓÚ YUV420P¾ÍÊÇYÒ»ĞĞ×Ö½ÚÊı
-	//// linesize <= 0 ¾Í¸ù¾İ¿í¶ÈºÍÏñËØ¸ñÊ½×Ô¶¯Ëã³ö´óĞ¡
-	//// @return ÊÇ·ñäÖÈ¾³É¹¦
+	//// æ¸²æŸ“å›¾åƒ çº¿ç¨‹å®‰å…¨
+	//// @para data æ¸²æŸ“çš„äºŒè¿›åˆ¶å›¾åƒæ•°æ®
+	//// @para linesize å›¾åƒæ¯è¡Œå­—èŠ‚æ•°, å¯¹äº YUV420På°±æ˜¯Yä¸€è¡Œå­—èŠ‚æ•°
+	//// linesize <= 0 å°±æ ¹æ®å®½åº¦å’Œåƒç´ æ ¼å¼è‡ªåŠ¨ç®—å‡ºå¤§å°
+	//// @return æ˜¯å¦æ¸²æŸ“æˆåŠŸ
 	/////////////////////////////////////////
 	virtual bool Draw(const unsigned char* data, int linesize = 0) = 0;
 	virtual bool Draw(const unsigned char* y, int y_pitch,
@@ -66,53 +60,53 @@ public:
 	
 	bool DrawFrame(AVFrame* frame);
 
-	// ÇåÀíËùÓĞÉêÇëµÄ×ÊÔ´£¬°üÀ¨¹Ø±Õ´°¿Ú
+	// æ¸…ç†æ‰€æœ‰ç”³è¯·çš„èµ„æºï¼ŒåŒ…æ‹¬å…³é—­çª—å£
 	virtual void Close() = 0;
 
-	// ´¦Àí´°¿ÚÍË³öÊÂ¼ş 
+	// å¤„ç†çª—å£é€€å‡ºäº‹ä»¶ 
 	virtual bool IsExit() = 0;
 
-	// ´°¿ÚÏÔÊ¾Ëõ·Å
+	// çª—å£æ˜¾ç¤ºç¼©æ”¾
 	void Scale(int w, int h) {
 		scale_w_ = w;
 		scale_h_ = h;
 	}
 		
-	// ·ÃÎÊ fps Öµ
+	// è®¿é—® fps å€¼
 	int render_fps() { return render_fps_; }
 
-	// ´ò¿ªÎÄ¼ş²Ù×÷
+	// æ‰“å¼€æ–‡ä»¶æ“ä½œ
 	bool Open(std::string filepath);
 
 	/////////////////////////////////////////
-	//// ¶ÁÈ¡Ò»Ö¡Êı¾İ£¬²¢Î¬»¤ AVFrame ¿Õ¼ä
-	//// Ã¿´Îµ÷ÓÃ»á¸²¸ÇÉÏÒ»´ÎÊı¾İ
+	//// è¯»å–ä¸€å¸§æ•°æ®ï¼Œå¹¶ç»´æŠ¤ AVFrame ç©ºé—´
+	//// æ¯æ¬¡è°ƒç”¨ä¼šè¦†ç›–ä¸Šä¸€æ¬¡æ•°æ®
 	/////////////////////////////////////////
 	AVFrame* Read();
 
-	// ÉèÖÃ´°¿Ú¾ä±ú
+	// è®¾ç½®çª—å£å¥æŸ„
 	void set_win_id(void* win) { win_id_ = win; }
 	
 
 
-protected: // ÔÚÅÉÉúÀàÖĞ·ÃÎÊ
-	void* win_id_ = nullptr; // ´°¿Ú¾ä±ú
-	int render_fps_ = 0; // ÏÔÊ¾Ö¡ÂÊ
-	int width_ = 0; // ²ÄÖÊ¿í¶È
-	int height_ = 0; // ²ÄÖÊ¸ß¶È
-	PixFormat fmt_ = RGBA; // ÏñËØ¸ñÊ½
-	std::mutex mtx_; // Ïß³Ì°²È«»¥³âËø
+protected: // åœ¨æ´¾ç”Ÿç±»ä¸­è®¿é—®
+	void* win_id_ = nullptr; // çª—å£å¥æŸ„
+	int render_fps_ = 0; // æ˜¾ç¤ºå¸§ç‡
+	int width_ = 0; // æè´¨å®½åº¦
+	int height_ = 0; // æè´¨é«˜åº¦
+	PixFormat fmt_ = RGBA; // åƒç´ æ ¼å¼
+	std::mutex mtx_; // çº¿ç¨‹å®‰å…¨äº’æ–¥é”
 	
-	// Êµ¼ÊÏÔÊ¾´óĞ¡(´°¿Ú´óĞ¡)
+	// å®é™…æ˜¾ç¤ºå¤§å°(çª—å£å¤§å°)
 	int scale_w_ = 0;
 	int scale_h_ = 0; 
 
-	long long beg_ms_ = 0;		// ¼ÆÊ±¿ªÊ¼Ê±¼ä
-	int count_ = 0;				// Í³¼ÆÏÔÊ½´ÎÊı
+	long long beg_ms_ = 0;		// è®¡æ—¶å¼€å§‹æ—¶é—´
+	int count_ = 0;				// ç»Ÿè®¡æ˜¾å¼æ¬¡æ•°
 private:
 	std::ifstream ifs_;
 	AVFrame* frame_ = nullptr;
-	unsigned char* cache_ = nullptr;	// ¸´ÖÆ NV12»º³å
+	unsigned char* cache_ = nullptr;	// å¤åˆ¶ NV12ç¼“å†²
 };
 
 #endif

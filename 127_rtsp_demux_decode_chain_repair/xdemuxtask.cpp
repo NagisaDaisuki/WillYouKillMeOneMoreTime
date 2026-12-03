@@ -1,4 +1,4 @@
-#include "xdemuxtask.h"
+﻿#include "xdemuxtask.h"
 #include <sstream>
 #include <string>
 extern "C" {

@@ -1,6 +1,6 @@
-#pragma once
-#include "xcodec.h"
-
+﻿#pragma once
+#include "xtools.h"		// 公共依赖（含 AVFrame/AVPacket 前置声明、std::vector）
+#include "xcodec.h"		// 直接基类 XCodec
 // Send 的三态结果
 // 【修复】原来的 Send 返回 bool，把两种完全不同的情况压成了同一个 false：
 //   · AVERROR(EAGAIN)：解码器内部缓冲满了，这一包没吃进去，必须"稍后重发"

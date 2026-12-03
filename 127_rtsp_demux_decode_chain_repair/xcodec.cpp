@@ -1,4 +1,4 @@
-#include "xcodec.h"
+ï»¿#include "xcodec.h"
 
 #include <iostream>
 #include <thread>
@@ -7,36 +7,28 @@ extern "C" {
 #include <libavutil/opt.h>
 }
 
-// Ô¤´¦ÀíÖ¸Áîµ¼Èë¿â
-#pragma comment(lib, "avcodec.lib")
-#pragma comment(lib, "avutil.lib")
-
-
-void PrintErr(int err) 
-{
-	char buf[1024] = {0};
-	av_strerror(err, buf, sizeof(buf) - 1);
-	std::cerr << buf << std::endl;
-}
+// ã€ä¿®å¤-ä¾èµ–ã€‘PrintErr() çš„å®ç°å·²ç»Ÿä¸€æŒªåˆ° xtools.cppï¼ˆå£°æ˜åœ¨ xtools.hï¼‰ã€‚
+// è¿™é‡Œåˆ é™¤åŸå®šä¹‰ï¼Œå¦åˆ™å’Œ xtools.cpp é‡Œçš„åŒåç¬¦å·é‡å¤ â†’ LNK2005ã€‚
+// åº“çš„ #pragma comment ä¹Ÿå·²åœ¨ xtools.h é‡Œé›†ä¸­å£°æ˜ï¼Œä¸å¿…é‡å¤ã€‚
 
 XCodec::~XCodec()
 {
 	std::unique_lock<std::mutex> lock(mtx_);
 	if (c_) 
 	{
-		avcodec_free_context(&c_); //  ÀàÉúÃüÖÜÆÚ½áÊøÊ±£¬×Ô¶¯ÊÍ·Å
+		avcodec_free_context(&c_); //  ç±»ç”Ÿå‘½å‘¨æœŸç»“æŸæ—¶ï¼Œè‡ªåŠ¨é‡Šæ”¾
 		c_ = nullptr;
 	}
 
 }
 
 ///////////////////////////////////////////////
-/// ´´½¨±àÂëÉÏÏÂÎÄ 
-/// @para codec_id ±àÂëÆ÷ IDºÅ£¬¶ÔÓ¦ FFmpeg
-/// @return ±àÂëÉÏÏÂÎÄ£¬Ê§°Ü·µ»Ø nullptr
+/// åˆ›å»ºç¼–ç ä¸Šä¸‹æ–‡ 
+/// @para codec_id ç¼–ç å™¨ IDå·ï¼Œå¯¹åº” FFmpeg
+/// @return ç¼–ç ä¸Šä¸‹æ–‡ï¼Œå¤±è´¥è¿”å› nullptr
 ///////////////////////////////////////////////
 AVCodecContext* XCodec::Create(int codec_id, bool is_encode) {
-	// 1. ÕÒµ½±àÂëÆ÷
+	// 1. æ‰¾åˆ°ç¼–ç å™¨
 	AVCodec* codec = nullptr;
 
 	if (is_encode)
@@ -48,14 +40,14 @@ AVCodecContext* XCodec::Create(int codec_id, bool is_encode) {
 		return nullptr;
 	}
 	
-	// 2. ´´½¨ÉÏÏÂÎÄ
+	// 2. åˆ›å»ºä¸Šä¸‹æ–‡
 	AVCodecContext* c = avcodec_alloc_context3(codec);
 	if (!c) {
 		std::cerr << "avcodec_alloc_context3 failed!" << codec_id << std::endl;
 		return nullptr;
 	}
 
-	// 3. ÉèÖÃ²ÎÊıÄ¬ÈÏÖµ
+	// 3. è®¾ç½®å‚æ•°é»˜è®¤å€¼
 	c->time_base = {1, 25};
 	c->pix_fmt = AV_PIX_FMT_YUV420P;
 	c->thread_count = 16;
@@ -64,24 +56,24 @@ AVCodecContext* XCodec::Create(int codec_id, bool is_encode) {
 
 
 ///////////////////////////////////////////////
-/// ÉèÖÃ¶ÔÏóµÄ±àÂëÆ÷ÉÏÏÂÎÄ ÉÏÏÂÎÄ´«µİµ½¶ÔÏóÖĞ£¬¿Õ¼äÓÉ XCodecÎ¬»¤ Ïß³Ì°²È«
-/// ¼ÓËø£¬Ïß³Ì°²È« £¨ÔÚµ÷ÓÃ set_c Ê±¿ÉÄÜÓĞµÄ³ÌĞòÔÚÊ¹ÓÃ c_£©
-///	@para c ±àÂëÆ÷ÉÏÏÂÎÄ Èç¹û c_ ²»Îª nullptr£¬ÔòÏÈÇåÀí×ÊÔ´
+/// è®¾ç½®å¯¹è±¡çš„ç¼–ç å™¨ä¸Šä¸‹æ–‡ ä¸Šä¸‹æ–‡ä¼ é€’åˆ°å¯¹è±¡ä¸­ï¼Œç©ºé—´ç”± XCodecç»´æŠ¤ çº¿ç¨‹å®‰å…¨
+/// åŠ é”ï¼Œçº¿ç¨‹å®‰å…¨ ï¼ˆåœ¨è°ƒç”¨ set_c æ—¶å¯èƒ½æœ‰çš„ç¨‹åºåœ¨ä½¿ç”¨ c_ï¼‰
+///	@para c ç¼–ç å™¨ä¸Šä¸‹æ–‡ å¦‚æœ c_ ä¸ä¸º nullptrï¼Œåˆ™å…ˆæ¸…ç†èµ„æº
 ///////////////////////////////////////////////
 void XCodec::set_c(AVCodecContext* c) 
 {
 	std::unique_lock<std::mutex> lock(mtx_);
 	if (c_)
 	{
-		// ×ÊÔ´ÇåÀí
+		// èµ„æºæ¸…ç†
 		avcodec_free_context(&c_);
 	}
-	this->c_ = c;	// ¶Ô×ÊÔ´×öÇåÀí²¢ÇÒÏß³Ì°²È«
+	this->c_ = c;	// å¯¹èµ„æºåšæ¸…ç†å¹¶ä¸”çº¿ç¨‹å®‰å…¨
 }
 
 ///////////////////////////////////////////////
-/// ÉèÖÃ±àÂë²ÎÊı£¬Ïß³Ì°²È«
-/// C++ Ö§³Öº¯ÊıÖØÔØ
+/// è®¾ç½®ç¼–ç å‚æ•°ï¼Œçº¿ç¨‹å®‰å…¨
+/// C++ æ”¯æŒå‡½æ•°é‡è½½
 ///////////////////////////////////////////////
 bool XCodec::SetOpt(const char* key, const char* value)
 {
@@ -114,13 +106,13 @@ bool XCodec::SetOpt(const char* key, int value)
 	return true;
 }
 ///////////////////////////////////////////////
-/// ´ò¿ª±àÂëÆ÷ Ïß³Ì°²È«
+/// æ‰“å¼€ç¼–ç å™¨ çº¿ç¨‹å®‰å…¨
 ///////////////////////////////////////////////
 bool XCodec::Open()
 {
 	std::unique_lock<std::mutex> lock(mtx_);
 	if (!c_) return false;
-	auto re = avcodec_open2(c_, NULL, NULL); // AVCodec ÔÚ´´½¨ ContextÊ±Ö¸¶¨¹ıÁË
+	auto re = avcodec_open2(c_, NULL, NULL); // AVCodec åœ¨åˆ›å»º Contextæ—¶æŒ‡å®šè¿‡äº†
 	if (re != 0)
 	{
 		PrintErr(re);
@@ -130,8 +122,8 @@ bool XCodec::Open()
 }
 
 ///////////////////////////////////////////////
-/// ´´½¨Ò»¸ö AVFrame£¬¸ù¾İ AVCodecContext£¬ĞèÒªµ÷ÓÃ
-/// ÕßÊÍ·Å
+/// åˆ›å»ºä¸€ä¸ª AVFrameï¼Œæ ¹æ® AVCodecContextï¼Œéœ€è¦è°ƒç”¨
+/// è€…é‡Šæ”¾
 ///////////////////////////////////////////////
 AVFrame* XCodec::CreateFrame()
 {

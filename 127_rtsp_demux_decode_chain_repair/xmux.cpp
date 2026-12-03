@@ -1,35 +1,34 @@
-#include "xmux.h"
+ï»¿#include "xmux.h"
 #include <iostream>
 #include <thread>
 extern "C" {
 #include <libavformat/avformat.h>
 }
 
-// Ô¤´¦ÀíÃüÁîµ¼Èë¿â
-#pragma comment(lib, "avformat.lib")
+// é¢„å¤„ç†å‘½ä»¤å¯¼å…¥åº“
 
 /// <summary>
-/// ´ò¿ª·â×°
-/// ´´½¨Êä³öÉÏÏÂÎÄ£¬ÎªÉÏÏÂÎÄÌí¼ÓÊÓÆµÒôÆµÁ÷
+/// æ‰“å¼€å°è£…
+/// åˆ›å»ºè¾“å‡ºä¸Šä¸‹æ–‡ï¼Œä¸ºä¸Šä¸‹æ–‡æ·»åŠ è§†é¢‘éŸ³é¢‘æµ
 /// </summary>
-/// <param name="url">µØÖ·</param>
+/// <param name="url">åœ°å€</param>
 /// <returns></returns>
 AVFormatContext* XMux::Open(const char* url) 
 {
 	AVFormatContext* c = nullptr;
-	// ´´½¨ÉÏÏÂÎÄ
-	// Ö±½ÓÍ¨¹ı urlÍÆ¶Ï¸ñÊ½
+	// åˆ›å»ºä¸Šä¸‹æ–‡
+	// ç›´æ¥é€šè¿‡ urlæ¨æ–­æ ¼å¼
 	auto re = avformat_alloc_output_context2(&c, NULL, NULL, url);
 	BERR(re);
 
-	// Ìí¼Ó ÊÓÆµÒôÆµÁ÷
-	auto vs = avformat_new_stream(c, NULL);	// ÊÓÆµÁ÷
+	// æ·»åŠ  è§†é¢‘éŸ³é¢‘æµ
+	auto vs = avformat_new_stream(c, NULL);	// è§†é¢‘æµ
 	vs->codecpar->codec_type = AVMEDIA_TYPE_VIDEO;
-	auto as = avformat_new_stream(c,NULL);	// ÒôÆµÁ÷
+	auto as = avformat_new_stream(c,NULL);	// éŸ³é¢‘æµ
 	as->codecpar->codec_type = AVMEDIA_TYPE_AUDIO;
 	
-	// ´ò¿ªIO
-	// url Ğ´ÈëÎÄ¼ş
+	// æ‰“å¼€IO
+	// url å†™å…¥æ–‡ä»¶
 	re = avio_open(&c->pb, url, AVIO_FLAG_WRITE);
 	BERR(re);
 
@@ -39,11 +38,11 @@ AVFormatContext* XMux::Open(const char* url)
 bool XMux::WriteHeader()
 {	
 	std::unique_lock<std::mutex> lock(mux_);
-	if (!c_) // ÉÏÏÂÎÄÃ»ÓĞÉè¶¨
+	if (!c_) // ä¸Šä¸‹æ–‡æ²¡æœ‰è®¾å®š
 		return false;
 	auto re = avformat_write_header(c_, nullptr);
 	BERR(re);
-	// ´òÓ¡Êä³öÉÏÏÂÎÄ
+	// æ‰“å°è¾“å‡ºä¸Šä¸‹æ–‡
 	av_dump_format(c_, 0, c_->url, 1);
 	return true;
 }
@@ -54,7 +53,7 @@ bool XMux::Write(AVPacket* pkt)
 	std::unique_lock<std::mutex> lock(mux_);
 	if (!c_)
 		return false;
-	// Ğ´ÈëÒ»Ö¡Êı¾İ£¬ÄÚ²¿»º³åÅÅĞò dts, Í¨¹ı pkt = null ¿ÉÒÔĞ´Èë»º³å
+	// å†™å…¥ä¸€å¸§æ•°æ®ï¼Œå†…éƒ¨ç¼“å†²æ’åº dts, é€šè¿‡ pkt = null å¯ä»¥å†™å…¥ç¼“å†²
 	auto re = av_interleaved_write_frame(c_,pkt);
 	BERR(re);
 	return true;
@@ -65,10 +64,10 @@ bool XMux::WriteEnd()
 	std::unique_lock<std::mutex> lock(mux_);
 	if (!c_)
 		return false;
-	// Ğ´Èë»º³å
+	// å†™å…¥ç¼“å†²
 	av_interleaved_write_frame(c_, NULL);
-	// Ğ´Èë Î²²¿trailer
-	// MP4 µÄ moov Ë÷ÒıÍ·ÊÇÔÚĞ´ÈëÎÄ¼şÎ²Ê±²ÅÕıÊ½Éú³É²¢Ë¢Èë´ÅÅÌ
+	// å†™å…¥ å°¾éƒ¨trailer
+	// MP4 çš„ moov ç´¢å¼•å¤´æ˜¯åœ¨å†™å…¥æ–‡ä»¶å°¾æ—¶æ‰æ­£å¼ç”Ÿæˆå¹¶åˆ·å…¥ç£ç›˜
 	auto re = av_write_trailer(c_);
 	BERR(re);
 	return true;

@@ -1,4 +1,4 @@
-#include "xformat.h"	
+﻿#include "xformat.h"	
 #include "xtools.h"
 #include <iostream>
 #include <thread>
@@ -9,11 +9,10 @@ extern "C" {
 }
 
 // 预处理命令导入库
-#pragma comment(lib, "avformat.lib")
-#pragma comment(lib, "avutil.lib")
-#pragma comment(lib, "avcodec.lib")
-
-void PrintErr(int err);
+// 【修复-依赖】avformat/avcodec/avutil 的 #pragma comment 已统一放在 xtools.h 里，
+// 这里不再重复。（重复声明不会报错，但统一之后"少链接了哪个库"很好排查。）
+// PrintErr() 的声明也来自 xtools.h —— 原文件在这里又写了一遍
+// `void PrintErr(int err);`，属于重复声明，容易和实现不同步。
 
 // 超时中断回调
 // 【注意】FFmpeg 会在 av_read_frame / avformat_open_input 内部调用它，

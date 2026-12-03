@@ -1,27 +1,24 @@
-#pragma once
-#include <mutex>
-#include <vector>
-#include "xcodec.h"
-// Ç°ÖÃÉùÃ÷
-struct AVCodecContext;
-struct AVPacket;
-struct AVFrame;
-struct AVPacket;
+ï»¿#pragma once
+
+// ã€ä¿®å¤-ä¾èµ–ã€‘åŸæ¥è¿™é‡Œé‡å¤å‰ç½®å£°æ˜äº† AVCodecContext/AVPacket/AVFrameï¼Œ
+// å…¶ä¸­ AVPacket è¿˜å†™äº†ä¸¤éï¼›è¿™äº›å£°æ˜å·²ç»åœ¨ xtools.h é‡Œç»Ÿä¸€ç»´æŠ¤ã€‚
+#include "xtools.h"
+#include "xcodec.h"		// ç›´æ¥åŸºç±» XCodec
 
 class XEncode : public XCodec
 {
 public:
 	///////////////////////////////////////////////
-	/// ±àÂëÊı¾İ Ïß³Ì°²È« Ã¿´ÎĞÂ´´½¨ AVPacket
-	/// @para frame ¿Õ¼äÓÉÓÃ»§Î¬»¤
-	/// @return Ê§°Ü·µ»Ø nullptr, ·µ»ØµÄ AVPacket ÓÃ»§ĞèÒª
-	/// av_packet_free() ÇåÀí
+	/// ç¼–ç æ•°æ® çº¿ç¨‹å®‰å…¨ æ¯æ¬¡æ–°åˆ›å»º AVPacket
+	/// @para frame ç©ºé—´ç”±ç”¨æˆ·ç»´æŠ¤
+	/// @return å¤±è´¥è¿”å› nullptr, è¿”å›çš„ AVPacket ç”¨æˆ·éœ€è¦
+	/// av_packet_free() æ¸…ç†
 	///////////////////////////////////////////////
 	AVPacket* Encode(const AVFrame* frame);
 
 	
 	///////////////////////////////////////////////
-	/// ·µ»ØËùÓĞ±àÂë»º³åÖĞµÄ AVPacket
+	/// è¿”å›æ‰€æœ‰ç¼–ç ç¼“å†²ä¸­çš„ AVPacket
 	///////////////////////////////////////////////
 	std::vector<AVPacket*> End();
 };

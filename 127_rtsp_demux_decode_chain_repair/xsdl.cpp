@@ -1,11 +1,11 @@
-#include "xsdl.h"
+ï»¿#include "xsdl.h"
 #include <SDL2/SDL.h>
 #include <iostream>
 #pragma comment(lib, "SDL2.lib")
 
 void XSDL::Close() 
 {
-	// È·±£Ïß³Ì°²È«
+	// ç¡®ä¿çº¿ç¨‹å®‰å…¨
 	std::unique_lock<std::mutex> sdl_lock(mtx_);
 	if (texture_)
 	{
@@ -49,9 +49,9 @@ static bool InitVideo()
 		std::cout << SDL_GetError() << std::endl;
 		return false;
 	}
-	// Éè¶¨Ëõ·ÅËã·¨½â¾ö¾â³İÎÊÌâ
+	// è®¾å®šç¼©æ”¾ç®—æ³•è§£å†³é”¯é½¿é—®é¢˜
 	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-	// 1 ÊÇÏßĞÔ²åÖµËã·¨£¬0 ÊÇÁÙ½üÖµËõ·Å£¨Ä¬ÈÏ»á¿¹¾â³İ£©
+	// 1 æ˜¯çº¿æ€§æ’å€¼ç®—æ³•ï¼Œ0 æ˜¯ä¸´è¿‘å€¼ç¼©æ”¾ï¼ˆé»˜è®¤ä¼šæŠ—é”¯é½¿ï¼‰
 	return true;
 }
 
@@ -60,14 +60,14 @@ bool XSDL::Init(int w, int h,
 {
 	if (w <= 0 || h <= 0) return false;
 
-	// ³õÊ¼»¯ SDL ÊÓÆµ¿â ·ÅÔÚËøÍâ
+	// åˆå§‹åŒ– SDL è§†é¢‘åº“ æ”¾åœ¨é”å¤–
 	InitVideo();
 
-	// ¿¼ÂÇÏß³Ì°²È«ÎÊÌâ
-	// mtx.lock(); Íü¼ÇĞ´ unlock»áÔì³ÉËÀËø
+	// è€ƒè™‘çº¿ç¨‹å®‰å…¨é—®é¢˜
+	// mtx.lock(); å¿˜è®°å†™ unlockä¼šé€ æˆæ­»é”
 	std::unique_lock<std::mutex> sdl_lock(mtx_);
-	// ÔÚÕ»ÖĞ´´½¨µÄÒ»¸öËø£¬ÍË³öº¯ÊıÊ±×Ô¶¯Îö¹¹µ÷ÓÃ unlock
-	// È·±£Ïß³Ì°²È«
+	// åœ¨æ ˆä¸­åˆ›å»ºçš„ä¸€ä¸ªé”ï¼Œé€€å‡ºå‡½æ•°æ—¶è‡ªåŠ¨ææ„è°ƒç”¨ unlock
+	// ç¡®ä¿çº¿ç¨‹å®‰å…¨
 
 	width_ = w;
 	height_ = h;
@@ -79,11 +79,11 @@ bool XSDL::Init(int w, int h,
 	
 
 	//////////////////////////////////////////
-	//// 1. ´´½¨´°¿Ú
+	//// 1. åˆ›å»ºçª—å£
 	//////////////////////////////////////////
 	if (!win_) 
-	{ // Èç¹û´°¿ÚÎ´´´½¨
-		// Ã»ÓĞ´«µİ win_id
+	{ // å¦‚æœçª—å£æœªåˆ›å»º
+		// æ²¡æœ‰ä¼ é€’ win_id
 		if (!win_id_) 
 		{
 			win_ = SDL_CreateWindow("",
@@ -92,33 +92,33 @@ bool XSDL::Init(int w, int h,
 				SDL_WINDOW_OPENGL|SDL_WINDOW_RESIZABLE);
 
 		}
-		// ´°¿ÚÎ´´´½¨µ«ÊÇ ÓĞ winId
+		// çª—å£æœªåˆ›å»ºä½†æ˜¯ æœ‰ winId
 		else {
-			// äÖÈ¾µ½¿Ø¼ş´°¿Ú
+			// æ¸²æŸ“åˆ°æ§ä»¶çª—å£
 			win_ = SDL_CreateWindowFrom(win_id_);
 		}
 	}
 
 	if (!win_)
 	{
-		// ´´½¨´°¿ÚÊ§°Ü
+		// åˆ›å»ºçª—å£å¤±è´¥
 		std::cerr << SDL_GetError() << std::endl;
 		return false;
 	}
 
 	//////////////////////////////////////////
-	//// 2. ´´½¨äÖÈ¾Æ÷
+	//// 2. åˆ›å»ºæ¸²æŸ“å™¨
 	//////////////////////////////////////////
 	render_ = SDL_CreateRenderer(win_, -1, SDL_RENDERER_ACCELERATED);
 	if (!render_)
 	{
-		// ´´½¨äÖÈ¾Æ÷Ê§°Ü
+		// åˆ›å»ºæ¸²æŸ“å™¨å¤±è´¥
 		std::cerr << SDL_GetError() << std::endl;
 		return false;
 
 	}
 	//////////////////////////////////////////
-	//// 3. ´´½¨²ÄÖÊ£¨ÏÔ´æ£©
+	//// 3. åˆ›å»ºæè´¨ï¼ˆæ˜¾å­˜ï¼‰
 	////////////////////////////////////////////
 	unsigned int sdl_fmt = SDL_PIXELFORMAT_UNKNOWN;
 	switch (fmt) {
@@ -136,9 +136,9 @@ bool XSDL::Init(int w, int h,
 		sdl_fmt = SDL_PIXELFORMAT_NV12; break;
 	}
 	texture_ = SDL_CreateTexture(render_,
-		sdl_fmt, // ÏñËØ¸ñÊ½
-		SDL_TEXTUREACCESS_STREAMING, // Æµ·±ĞŞ¸ÄµÄäÖÈ¾£¨´øËø£©
-		w,h							// ²ÄÖÊ´óĞ¡ 
+		sdl_fmt, // åƒç´ æ ¼å¼
+		SDL_TEXTUREACCESS_STREAMING, // é¢‘ç¹ä¿®æ”¹çš„æ¸²æŸ“ï¼ˆå¸¦é”ï¼‰
+		w,h							// æè´¨å¤§å° 
 	);
 	if (!texture_) {
 		std::cerr << SDL_GetError() << std::endl;
@@ -149,10 +149,10 @@ bool XSDL::Init(int w, int h,
 
 bool XSDL::Draw(const unsigned char* data, int linesize)
 {
-	// ·ÀÓùĞÔ±à³Ì
+	// é˜²å¾¡æ€§ç¼–ç¨‹
 	if (!data) return false; 
 	
-	// È·±£Ïß³Ì°²È«
+	// ç¡®ä¿çº¿ç¨‹å®‰å…¨
 	std::unique_lock<std::mutex> sdl_lock(mtx_);
 	if (!texture_ || !render_ || !win_ || width_ <= 0 || height_ <= 0) {
 		return false;
@@ -179,32 +179,32 @@ bool XSDL::Draw(const unsigned char* data, int linesize)
 	if (linesize <= 0)
 		return false;
 	
-	// ¸´ÖÆÄÚ´æµ½ÏÔ´æ
+	// å¤åˆ¶å†…å­˜åˆ°æ˜¾å­˜
 	auto re = SDL_UpdateTexture(texture_, NULL, data, linesize);
 	if (re != 0) {
 		std::cout << SDL_GetError() << std::endl;
 		return false;
 	}
 
-	// Çå¿ÕÆÁÄ»
+	// æ¸…ç©ºå±å¹•
 	SDL_RenderClear(render_);
 
 
-	// »ñÈ¡äÖÈ¾Æ÷£¨Label£©µÄÕæÊµ´óĞ¡
+	// è·å–æ¸²æŸ“å™¨ï¼ˆLabelï¼‰çš„çœŸå®å¤§å°
 	// int out_w, out_h;
 	// SDL_GetRendererOutputSize(render_, &scale_w_, &scale_h_);
-	// ²ÄÖÊ¸´ÖÆµ½äÖÈ¾Æ÷
+	// æè´¨å¤åˆ¶åˆ°æ¸²æŸ“å™¨
 	// if (scale_w_ <= 0) scale_w_ = width_;
 	// if (scale_h_ <= 0) scale_h_ = height_;
 	SDL_Rect rect;
 	SDL_Rect* prect = nullptr;
-	if (scale_w_ > 0) // ÓÃ»§ÊÖ¶¯ÉèÖÃËõ·Å
+	if (scale_w_ > 0) // ç”¨æˆ·æ‰‹åŠ¨è®¾ç½®ç¼©æ”¾
 	{
 		rect.x = 0;
 		rect.y = 0;
-		rect.w = scale_w_; // äÖÈ¾µÄ¿í¸ß£¬¿ÉËõ·Å 
+		rect.w = scale_w_; // æ¸²æŸ“çš„å®½é«˜ï¼Œå¯ç¼©æ”¾ 
 		rect.h = scale_h_;
-		prect = &rect; // ÉèÖÃÁËËõ·Åºó´«Èë²ÎÊı
+		prect = &rect; // è®¾ç½®äº†ç¼©æ”¾åä¼ å…¥å‚æ•°
 	}
 	re = SDL_RenderCopy(render_,texture_, NULL, prect);
 	if (re != 0) {
@@ -220,17 +220,17 @@ bool XSDL::Draw(const unsigned char* y, int y_pitch,
 	const unsigned char* u, int u_pitch,
 	const unsigned char* v, int v_pitch)
 {
-	// ·ÀÓùĞÔ±à³Ì
+	// é˜²å¾¡æ€§ç¼–ç¨‹
 	if (!y || !u || !v) return false; 
 	
-	// È·±£Ïß³Ì°²È«
+	// ç¡®ä¿çº¿ç¨‹å®‰å…¨
 	std::unique_lock<std::mutex> sdl_lock(mtx_);
 	if (!texture_ || !render_ || !win_ || width_ <= 0 || height_ <= 0) {
 		return false;
 	}
 	
-	// ¸´ÖÆÄÚ´æµ½ÏÔ´æ
-	// ÓÃ SDL_UpdateYUVTexture 
+	// å¤åˆ¶å†…å­˜åˆ°æ˜¾å­˜
+	// ç”¨ SDL_UpdateYUVTexture 
 	auto re = SDL_UpdateYUVTexture(texture_,
 		NULL,
 		y,	y_pitch,
@@ -241,20 +241,20 @@ bool XSDL::Draw(const unsigned char* y, int y_pitch,
 		return false;
 	}
 
-	// Çå¿ÕÆÁÄ»
+	// æ¸…ç©ºå±å¹•
 	SDL_RenderClear(render_);
 
 
 	SDL_Rect rect;
 	SDL_Rect* prect = nullptr;
-	// ÎÒÕâÀï scale_w ÊÇÃ»ÓĞÉèÖÃµÄ£¬²»»á½øÀ´
-	if (scale_w_ > 0) // ÓÃ»§ÊÖ¶¯ÉèÖÃËõ·Å
+	// æˆ‘è¿™é‡Œ scale_w æ˜¯æ²¡æœ‰è®¾ç½®çš„ï¼Œä¸ä¼šè¿›æ¥
+	if (scale_w_ > 0) // ç”¨æˆ·æ‰‹åŠ¨è®¾ç½®ç¼©æ”¾
 	{
 		rect.x = 0;
 		rect.y = 0;
-		rect.w = scale_w_; // äÖÈ¾µÄ¿í¸ß£¬¿ÉËõ·Å 
+		rect.w = scale_w_; // æ¸²æŸ“çš„å®½é«˜ï¼Œå¯ç¼©æ”¾ 
 		rect.h = scale_h_;
-		prect = &rect; // ÉèÖÃÁËËõ·Åºó´«Èë²ÎÊı
+		prect = &rect; // è®¾ç½®äº†ç¼©æ”¾åä¼ å…¥å‚æ•°
 	}
 	re = SDL_RenderCopy(render_,texture_, NULL, prect);
 	if (re != 0) {

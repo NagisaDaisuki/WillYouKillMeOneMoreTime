@@ -1,30 +1,98 @@
-#pragma once
-#include <thread>
-#include <iostream>
-#include <mutex>
-#include <condition_variable>
-#include <atomic>
-#include <chrono>
-#include <string>
-#include <list>
-
-// 前置声明
-struct AVPacket;
-struct AVCodecParameters;
-struct AVRational;
-class XPara;
+﻿#pragma once
 
 // ============================================================================
-// 【本文件的问题与修复总览】
-//  1. is_exit_ 是非原子的 bool，主线程写、工作线程读 → 数据竞争(C++ 未定义行为)
-//  2. 一把 m_ 同时保护 th_ / is_exit_ / next_ 三件事 → 职责耦合，
-//     Start() 持锁建线程、Next() 持锁调下游，互相阻塞
-//  3. Next() 在持锁状态下调用下游 Do() → 锁持有范围过大，
-//     且 std::mutex 不可重入，责任链一旦回环就自死锁
-//  4. XThread 没有虚析构函数 → 通过基类指针 delete 是未定义行为
-//  5. XAVPacketList 没有 Clear()，线程退出时残留的包泄漏；
-//     没有条件变量，消费端只能 1ms 轮询；GOP 丢弃策略与注释不符
-//  6. 责任链只能传 AVPacket，无法传递"断流/重连/参数变更"这类事件
+//  xtools.h —— 全工程唯一的「公共依赖入口」
+//
+//  【为什么要有这个文件】
+//  之前每个头文件各自 include 一部分标准库、各自前置声明一部分 FFmpeg 类型，
+//  结果是：谁少写一行，就在谁那里炸，而且 MSVC 的报错极具误导性。
+//  典型现象：xformat.h 用了 std::shared_ptr 却没 include <memory>，
+//  编译器在解析 XFormat 类体时出错，错误恢复机制把后面的类"塞进"了
+//  XAVPacketList 里面，于是满屏都是
+//        C2039 "CopyVideoPara": 不是 "XAVPacketList::XFormat" 的成员
+//        C2039 "Create": 不是 "XAVPacketList::XCodec" 的成员
+//  349 个错误其实只有一个根因。所以这里把所有公共依赖一次性收口。
+//
+//  【本工程的 include 规则】（改代码时请遵守，否则还会出同样的问题）
+//    1. 需要标准库 / FFmpeg 类型 / 日志 / 工具函数 / XThread / XPara /
+//       XAVPacketList —— 只写 #include "xtools.h"，不要再单独 include 标准库。
+//    2. 头文件里【不要】include FFmpeg 的头文件，只用下面的前置声明。
+//       只有 .cpp 才 include <libavformat/avformat.h> 等（需要 extern "C"）。
+//       例外：xsws.h / xsdl.h 需要完整类型（SwsContext、SDL_*），单独说明。
+//    3. 派生类头文件只 include 自己的直接基类头（基类头已经带上了 xtools.h），
+//       不要为了"顺手"把整条链都 include 进来，避免循环包含。
+//
+//  【依赖拓扑】（箭头 = include）
+//      xtools.h  ←── 所有文件
+//        ├── xformat.h ──> xdemux.h ──> xdemuxtask.h
+//        │            └──> xmux.h
+//        ├── xcodec.h  ──> xdecode.h ──> xdecodetask.h
+//        │            └──> xencode.h
+//        ├── xsws.h
+//        └── xvideoview.h ──> xsdl.h
+// ============================================================================
+
+// ---------------------------------------------------------------------------
+// 一、标准库（全工程共用，集中在这里，业务头文件不要再重复 include）
+// ---------------------------------------------------------------------------
+#include <atomic>				// std::atomic       跨线程标志
+#include <chrono>				// 时间
+#include <condition_variable>	// 队列等待/唤醒
+#include <cstdint>				// int64_t 等定长类型
+#include <cstdio>
+#include <cstring>
+#include <iostream>
+#include <list>					// XAVPacketList
+#include <memory>				// std::shared_ptr<XPara>  ← 之前缺的就是这个
+#include <mutex>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>				// XDecode::End() / XEncode::End()
+
+// ---------------------------------------------------------------------------
+// 二、FFmpeg 类型前置声明
+//
+//  这里【只声明不 include】：头文件里全部只用指针/引用，不需要完整定义。
+//  这样做的好处：
+//    · 编译快，不用每个 .cpp 都把 FFmpeg 的头展开一遍；
+//    · 不会把 C 库的宏（比如 FFMIN/FFMAX、av_err2str）泄漏到业务代码里；
+//    · 不会因为 extern "C" 写错位置而出现链接错误。
+//  真正需要完整类型的 .cpp 自己 include 对应的 FFmpeg 头。
+//
+//  ⚠ 新增 FFmpeg 类型时，务必同时加到这里，否则就是本次这堆报错的翻版。
+// ---------------------------------------------------------------------------
+struct AVFormatContext;		// 封装/解封装上下文
+struct AVInputFormat;
+struct AVOutputFormat;
+struct AVIOContext;
+struct AVStream;			// 流（set_c 里遍历 streams 用，仅 .cpp 需要完整类型）
+struct AVCodecParameters;	// 音视频参数
+struct AVCodecContext;		// 编解码上下文
+struct AVCodec;				// 编解码器
+struct AVPacket;			// 压缩数据包（责任链上传输的就是它）
+struct AVFrame;				// 解码后的原始帧   ← 之前漏了这个，导致 xcodec.h/xdecode.h 全线报错
+struct AVDictionary;		// 打开选项
+struct AVRational;			// 时间基
+struct SwsContext;			// 图像缩放上下文（xsws.h 用）
+
+// 本工程自己的类，需要在前面声明（XThread 的接口里用到 XPara）
+class XPara;
+class XThread;
+class XAVPacketList;
+
+// ---------------------------------------------------------------------------
+// 三、MSVC 自动链接（集中声明一次，各 .cpp 不必再写 #pragma comment）
+//    其他编译器（g++/clang）会忽略 #pragma comment，不影响语法检查。
+// ---------------------------------------------------------------------------
+#ifdef _MSC_VER
+#pragma comment(lib, "avformat.lib")
+#pragma comment(lib, "avcodec.lib")
+#pragma comment(lib, "avutil.lib")
+#endif
+
+// ============================================================================
+// 四、日志
 // ============================================================================
 
 // 日志级别 DEBUG INFO ERROR FATAL
@@ -53,14 +121,31 @@ inline void XLogPrint(int level, const char* file, int line, const std::string& 
 #define LOGERROR(s) XLOG(s,XLOG_TYPE_ERROR)
 #define LOGFATAL(s) XLOG(s,XLOG_TYPE_FATAL)
 
-// 自定义睡眠函数
+// ============================================================================
+// 五、工具函数（实现都在 xtools.cpp）
+// ============================================================================
+
+/// 打印 FFmpeg 错误码对应的可读文本
+/// 【修复】原来它声明在 xcodec.h、定义在 xcodec.cpp，
+/// 但 xformat.cpp / xdemux.cpp / xtools.cpp 都在用 —— 属于"隐藏依赖"：
+/// 谁先 include 到 xcodec.h 谁才能编译，换个顺序就报"未声明"。
+/// 现在统一放在公共头里，任何文件都能用。
+void PrintErr(int err);
+
+/// 检查 FFmpeg 返回值，非 0 就打印错误并 return 0（只能在返回 bool/int 的函数里用）
+#define BERR(err) if (err!=0) { PrintErr(err); return 0; }
+
+/// 毫秒级睡眠
 void MSleep(unsigned int ms);
 
-// 获取当前时间函数（毫秒，单调递增，用于超时判断）
+/// 获取当前时间（毫秒，单调递增，用于超时判断）
+/// 【修复】原来用 clock()：标准只保证它是 CPU 时间，
+/// 线程阻塞在 av_read_frame 里时几乎不增长，在 Linux 上超时判断完全失效。
+/// 已改为 steady_clock（实现见 xtools.cpp）。
 long long NowMs();
 
 // ============================================================================
-// 线程基类 + 责任链节点
+// 六、线程基类（责任链节点）
 //
 // 设计要点（也是这次修复的核心）：
 //   · is_exit_ 用 std::atomic<bool>：跨线程可见，不需要 volatile、不需要加锁
@@ -163,12 +248,14 @@ private:
 };
 
 
-// 音视频参数
+// ============================================================================
+// 七、音视频参数
+// ============================================================================
 class XPara
 {
 public:
-	AVCodecParameters* para = nullptr; // 音视频参数
-	AVRational* time_base = nullptr; // 时间基数
+	AVCodecParameters* para = nullptr;	// 音视频参数（由本类负责释放）
+	AVRational* time_base = nullptr;	// 时间基数
 	// 创建对象
 	static XPara* Create();
 	~XPara();
@@ -178,14 +265,13 @@ private:
 };
 
 
-/// <summary>
-/// 线程安全 AVPacketList
-/// 在 DecodeTask 中使用，
-/// 在责任链处理函数 XDecodeTask::Do 中
-/// 先把 AVPacket 放入 XAVPacketList 中，
-/// 线程函数再从 XAVPacketList 中取出 AVPacket 进行解码
-/// 避免多线程同时访问 XAVPacketList 导致崩溃
-/// </summary>
+// ============================================================================
+// 八、线程安全 AVPacketList
+//
+// 在 DecodeTask 中使用：责任链处理函数 XDecodeTask::Do（解封装线程）
+// 先把 AVPacket 放入队列，解码线程再从队列里取出来解码 ——
+// 用队列把"生产"和"消费"解耦，避免两个线程同时碰解码器。
+// ============================================================================
 class XAVPacketList
 {
 public:
@@ -216,11 +302,11 @@ private:
 	/// 丢弃一个完整 GOP，避免把"没有参考帧"的残包喂给解码器（调用者需持 mux_）
 	void DropOneGop();
 
-	std::list<AVPacket*> pkts_; // 队列：尾插头出
-	size_t max_packets_ = 100; // 最大列表数量
-	size_t dropped_ = 0;        // 累计丢包数，便于观察抓不到关键帧的情况
-	std::mutex mux_; // 互斥锁
-	std::condition_variable cv_; // 【新增】有数据/被清空时唤醒等待者
+	std::list<AVPacket*> pkts_;	// 队列：尾插头出
+	size_t max_packets_ = 100;	// 最大列表数量
+	size_t dropped_ = 0;		// 累计丢包数，便于观察抓不到关键帧的情况
+	std::mutex mux_;			// 互斥锁
+	std::condition_variable cv_;	// 【新增】有数据/被清空时唤醒等待者
 };
 
 class XTools

@@ -1,4 +1,4 @@
-#include "xencode.h"
+ï»¿#include "xencode.h"
 #include <iostream>
 #include <thread>
 extern "C" {
@@ -6,15 +6,13 @@ extern "C" {
 #include <libavutil/opt.h>
 }
 
-// Ô¤´¦ÀíÖ¸Áîµ¼Èë¿â
-#pragma comment(lib, "avcodec.lib")
-#pragma comment(lib, "avutil.lib")
+// é¢„å¤„ç†æŒ‡ä»¤å¯¼å…¥åº“
 
 ///////////////////////////////////////////////
-/// ±àÂëÊı¾İ Ïß³Ì°²È« Ã¿´ÎĞÂ´´½¨ AVPacket
-/// @para frame ¿Õ¼äÓÉÓÃ»§Î¬»¤
-/// @return Ê§°Ü·µ»Ø nullptr, ·µ»ØµÄ AVPacket ÓÃ»§ĞèÒª
-/// av_packet_free() ÇåÀí
+/// ç¼–ç æ•°æ® çº¿ç¨‹å®‰å…¨ æ¯æ¬¡æ–°åˆ›å»º AVPacket
+/// @para frame ç©ºé—´ç”±ç”¨æˆ·ç»´æŠ¤
+/// @return å¤±è´¥è¿”å› nullptr, è¿”å›çš„ AVPacket ç”¨æˆ·éœ€è¦
+/// av_packet_free() æ¸…ç†
 ///////////////////////////////////////////////
 AVPacket* XEncode::Encode(const AVFrame* frame) 
 {
@@ -23,25 +21,25 @@ AVPacket* XEncode::Encode(const AVFrame* frame)
 	std::unique_lock<std::mutex> lock(mtx_);
 	if (!c_) return nullptr;
 	
-	// ·¢ËÍµ½±àÂëÏß³Ì
+	// å‘é€åˆ°ç¼–ç çº¿ç¨‹
 	auto re = avcodec_send_frame(c_, frame);
-	if (re != 0) return nullptr; // Ö±½Ó´«Èë¿Õ frame
+	if (re != 0) return nullptr; // ç›´æ¥ä¼ å…¥ç©º frame
 	auto pkt = av_packet_alloc();
 	if (!pkt) return nullptr;
-	// ½ÓÊÕ±àÂëÏß³ÌÊı¾İ
+	// æ¥æ”¶ç¼–ç çº¿ç¨‹æ•°æ®
 	re = avcodec_receive_packet(c_, pkt);
-	// ½ÓÊÕ³É¹¦ºó ·µ»Øpkt
+	// æ¥æ”¶æˆåŠŸå è¿”å›pkt
 	if (re == 0) {
 		return pkt;
 	}
 	if (re == AVERROR(EAGAIN) || re == AVERROR_EOF) 
 	{
-		// ×¢Òâ¿Õ¼äÊÍ·Å
+		// æ³¨æ„ç©ºé—´é‡Šæ”¾
 		av_packet_free(&pkt);
 		return nullptr;
 	}
 
-	// Ê§°ÜºóÊÍ·ÅpktÊÍ·Å¿Õ¼ä
+	// å¤±è´¥åé‡Šæ”¾pkté‡Šæ”¾ç©ºé—´
 	if (re < 0) 
 	{
 		PrintErr(re);
@@ -52,7 +50,7 @@ AVPacket* XEncode::Encode(const AVFrame* frame)
 
 
 ///////////////////////////////////////////////
-/// ·µ»ØËùÓĞ±àÂë»º³åÖĞµÄ AVPacket
+/// è¿”å›æ‰€æœ‰ç¼–ç ç¼“å†²ä¸­çš„ AVPacket
 ///////////////////////////////////////////////
 std::vector<AVPacket*> XEncode::End()
 {
@@ -61,13 +59,13 @@ std::vector<AVPacket*> XEncode::End()
 	if (!c_) return res;
 	auto re = avcodec_send_frame(c_, NULL);
 	if (re != 0) return res;
-	// ·¢ËÍ NULL£¬ »ñÈ¡»º³åÇøÄÚµÄÊı¾İ
+	// å‘é€ NULLï¼Œ è·å–ç¼“å†²åŒºå†…çš„æ•°æ®
 	while (re >= 0)  // AVERROR(EAGAIN) || AVERROR_EOF
 	{ 
 		auto pkt = av_packet_alloc();
 		re = avcodec_receive_packet(c_,pkt);
 
-		if (re != 0) // ³ö´í
+		if (re != 0) // å‡ºé”™
 		{
 			av_packet_free(&pkt);
 			break;
