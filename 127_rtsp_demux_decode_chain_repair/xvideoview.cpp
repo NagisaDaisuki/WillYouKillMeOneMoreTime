@@ -1,4 +1,4 @@
-ï»¿#include "xvideoview.h"
+#include "xvideoview.h"
 #include "xsdl.h"
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -7,12 +7,12 @@ extern "C" {
 #include <chrono>
 #include <iostream>
 
-// ã€ä¿®å¤-ä¾èµ–ã€‘è¿™é‡ŒåŸæ¥è‡ªå·±å®ç°äº†ä¸€ä»½ MSleep()/NowMs()ï¼ˆç”¨çš„æ˜¯ clock()ï¼‰ï¼Œ
-// å’Œ xtools.cpp é‡Œçš„å®šä¹‰é‡å¤ï¼Œé“¾æ¥æ—¶ä¼šæŠ¥ LNK2005 ç¬¦å·é‡å®šä¹‰ï¼›
-// è€Œä¸” clock() ç‰ˆæœ¬æ˜¯ CPU æ—¶é—´ï¼Œç”¨äºè¶…æ—¶åˆ¤æ–­æ˜¯é”™çš„ã€‚
-// ç»Ÿä¸€ä½¿ç”¨ xtools.cpp é‡Œçš„å®ç°ï¼Œæœ¬æ–‡ä»¶ä¸å†å®šä¹‰ã€‚
+// ¡¾ĞŞ¸´-ÒÀÀµ¡¿ÕâÀïÔ­À´×Ô¼ºÊµÏÖÁËÒ»·İ MSleep()/NowMs()£¨ÓÃµÄÊÇ clock()£©£¬
+// ºÍ xtools.cpp ÀïµÄ¶¨ÒåÖØ¸´£¬Á´½ÓÊ±»á±¨ LNK2005 ·ûºÅÖØ¶¨Òå£»
+// ¶øÇÒ clock() °æ±¾ÊÇ CPU Ê±¼ä£¬ÓÃÓÚ³¬Ê±ÅĞ¶ÏÊÇ´íµÄ¡£
+// Í³Ò»Ê¹ÓÃ xtools.cpp ÀïµÄÊµÏÖ£¬±¾ÎÄ¼ş²»ÔÙ¶¨Òå¡£
 
-// ææ„å‡½æ•°
+// Îö¹¹º¯Êı
 XVideoView::~XVideoView()
 {
 	if (cache_) 
@@ -50,15 +50,15 @@ AVFrame* XVideoView::Read()
 	{
 		return NULL;
 	}
-	// AVFrame ç©ºé—´å·²ç»ç”³è¯·ï¼Œå¦‚æœå‚æ•°å‘ç”Ÿå˜åŒ–ï¼Œéœ€è¦é‡Šæ”¾ç©ºé—´
+	// AVFrame ¿Õ¼äÒÑ¾­ÉêÇë£¬Èç¹û²ÎÊı·¢Éú±ä»¯£¬ĞèÒªÊÍ·Å¿Õ¼ä
 	if (frame_) 
 	{
 		if (frame_->width != width_ ||
 			frame_->height != height_ ||
 			frame_->format != fmt_) 
 		{
-			// é‡Šæ”¾ AVFrame å¯¹è±¡ç©ºé—´ï¼Œå¹¶ä¸”
-			// buf å¼•ç”¨è®¡æ•°å‡ä¸€
+			// ÊÍ·Å AVFrame ¶ÔÏó¿Õ¼ä£¬²¢ÇÒ
+			// buf ÒıÓÃ¼ÆÊı¼õÒ»
 
 			av_frame_free(&frame_);
 		}
@@ -67,11 +67,11 @@ AVFrame* XVideoView::Read()
 	if (!frame_)
 	{
 		frame_ = av_frame_alloc();
-		// åˆ†é…å¯¹è±¡ç©ºé—´å’Œåƒç´ ç©ºé—´
+		// ·ÖÅä¶ÔÏó¿Õ¼äºÍÏñËØ¿Õ¼ä
 		frame_->width = width_;
 		frame_->height = height_;
 		frame_->format = fmt_;
-		frame_->linesize[0] = width_ * 4; // é»˜è®¤ RGBA 4å­—èŠ‚å¯¹é½
+		frame_->linesize[0] = width_ * 4; // Ä¬ÈÏ RGBA 4×Ö½Ú¶ÔÆë
 		if (frame_->format == AV_PIX_FMT_YUV420P)
 		{
 			frame_->linesize[0] = width_;		// Y
@@ -80,23 +80,23 @@ AVFrame* XVideoView::Read()
 		}
 		else if (frame_->format == AV_PIX_FMT_RGB24)
 		{
-			frame_->linesize[0] = width_ * 3;	// RGB24 æ¯åƒç´  3 å­—èŠ‚
+			frame_->linesize[0] = width_ * 3;	// RGB24 Ã¿ÏñËØ 3 ×Ö½Ú
 		}
-		// ç”Ÿæˆ AVFrameç©ºé—´ï¼Œä½¿ç”¨é»˜è®¤å¯¹é½
-		auto re = av_frame_get_buffer(frame_, 0); // 32 å­—èŠ‚å¯¹é½
+		// Éú³É AVFrame¿Õ¼ä£¬Ê¹ÓÃÄ¬ÈÏ¶ÔÆë
+		auto re = av_frame_get_buffer(frame_, 0); // 32 ×Ö½Ú¶ÔÆë
 		if (re != 0)
 		{
 			char buf[1024] = { 0 };
 			av_strerror(re, buf, sizeof(buf) - 1);
 			std::cout << "av_frame_get_buffer failed: " << buf << std::endl;
-			// åˆ†é…å†…å­˜å¤±è´¥ä¹Ÿè¦é‡Šæ”¾AVFrame å¯¹è±¡
+			// ·ÖÅäÄÚ´æÊ§°ÜÒ²ÒªÊÍ·ÅAVFrame ¶ÔÏó
 			av_frame_free(&frame_);
 			return NULL;
 		}
 	}
 	if (!frame_) return NULL;
 
-	// è¯»å–ä¸€å¸§æ•°æ®
+	// ¶ÁÈ¡Ò»Ö¡Êı¾İ
 	if (frame_->format == AV_PIX_FMT_YUV420P)
 	{
 		ifs_.read((char*)frame_->data[0], frame_->linesize[0] * height_);
@@ -139,8 +139,8 @@ bool XVideoView::DrawFrame(AVFrame* frame)
 	{
 		beg_ms_ = clock();
 	}
-	// è®¡ç®—æ˜¾å¼å¸§ç‡
-	else if ((clock() - beg_ms_) / (CLOCKS_PER_SEC / 1000) >= 1000) // ä¸€ç§’è®¡ç®—ä¸€æ¬¡ fps
+	// ¼ÆËãÏÔÊ½Ö¡ÂÊ
+	else if ((clock() - beg_ms_) / (CLOCKS_PER_SEC / 1000) >= 1000) // Ò»Ãë¼ÆËãÒ»´Î fps
 	{
 		render_fps_ = count_;
 		count_ = 0;
@@ -151,7 +151,7 @@ bool XVideoView::DrawFrame(AVFrame* frame)
 
 	switch (frame->format) {
 	case AV_PIX_FMT_YUV420P:
-		// ä»£ç é€šç”¨æ€§ å­—èŠ‚å¯¹é½é—®é¢˜ï¼ˆç›´æ¥æ˜¾å¼åœ¨Frameå®šä¹‰çš„æ—¶å€™è®¾ç½®å¥½ linesizeçš„å‚æ•°ï¼‰
+		// ´úÂëÍ¨ÓÃĞÔ ×Ö½Ú¶ÔÆëÎÊÌâ£¨Ö±½ÓÏÔÊ½ÔÚFrame¶¨ÒåµÄÊ±ºòÉèÖÃºÃ linesizeµÄ²ÎÊı£©
 		return Draw(frame->data[0], frame->linesize[0], // Y
 			frame->data[1], frame->linesize[1], // U
 			frame->data[2], frame->linesize[2]); // V
@@ -167,21 +167,21 @@ bool XVideoView::DrawFrame(AVFrame* frame)
 			memcpy(cache_,frame->data[0], frame->linesize[0] * frame->height);
 			memcpy(cache_ + frame->linesize[0] * frame->height, frame->data[1], frame->linesize[1] * frame->height / 2);
 		}
-		else  // é€è¡Œå¤åˆ¶
+		else  // ÖğĞĞ¸´ÖÆ
 		{
 			// Y
 			for (int i = 0; i < frame->height; ++i)
 			{
 				memcpy(cache_ + i * frame->width,
-					frame->data[0] + i * frame->linesize[0], // è€ƒè™‘å¯¹é½
+					frame->data[0] + i * frame->linesize[0], // ¿¼ÂÇ¶ÔÆë
 					frame->width);
 			}
 			// UV
 			for (int i = 0; i < frame->height / 2; ++i)
 			{
-				auto p = cache_ + frame->width * frame->height; // è·³è¿‡ Y
-				memcpy(p + i * frame->width, // UV äº¤é”™å­˜å‚¨, ä¸ç”¨ / 2
-					frame->data[1] + i * frame->linesize[1], // è€ƒè™‘å¯¹é½
+				auto p = cache_ + frame->width * frame->height; // Ìø¹ı Y
+				memcpy(p + i * frame->width, // UV ½»´í´æ´¢, ²»ÓÃ / 2
+					frame->data[1] + i * frame->linesize[1], // ¿¼ÂÇ¶ÔÆë
 					frame->width);
 			}
 		}

@@ -1,4 +1,4 @@
-﻿#include "xdecodetask.h"
+#include "xdecodetask.h"
 #include <string>
 extern "C" {
 #include <libavformat/avformat.h>
@@ -9,16 +9,16 @@ extern "C" {
 
 XDecodeTask::~XDecodeTask()
 {
-	// 銆愪慨澶嶃戝繀椤诲湪杩欓噷锛堟淳鐢熺被鏋愭瀯锛夊仠绾跨▼锛
-	// 鍩虹被鏋愭瀯鎵ц屾椂 decode_ / pkt_list_ / frame_ 閮藉凡缁忚閿姣佷簡
+	// 【修复�必须在这里（派生类析构）停线程�
+	// 基类析构执�时 decode_ / pkt_list_ / frame_ 都已经��毁了
 	Stop();
 
-	// 娓呮帀闃熷垪閲屾病娑堣垂瀹岀殑鍖咃紝鍚﹀垯娉勬紡
+	// 清掉队列里没消费完的包，否则泄漏
 	pkt_list_.Clear();
 }
 
-// 鍒涘缓锛堟垨閲嶅缓锛夎В鐮佸櫒銆傝皟鐢ㄨ呭繀椤绘寔鏈 mux_锛
-// 淇濊瘉涓嶄細鍜屾湰绾跨▼鐨 Send/Recv 鍚屾椂鎿嶄綔鍚屼竴涓 AVCodecContext銆
+// 创建（或重建）解码器。调用�必须持� mux_�
+// 保证不会和本线程� Send/Recv 同时操作同一� AVCodecContext�
 bool XDecodeTask::BuildCodec(AVCodecParameters* para)
 {
 	if (!para)
@@ -34,7 +34,7 @@ bool XDecodeTask::BuildCodec(AVCodecParameters* para)
 		return false;
 	}
 
-	// 澶嶅埗瑙嗛戝弬鏁
+	// 复制视�参�
 	if (avcodec_parameters_to_context(c, para) < 0)
 	{
 		LOGERROR("avcodec_parameters_to_context failed!");
@@ -42,7 +42,7 @@ bool XDecodeTask::BuildCodec(AVCodecParameters* para)
 		return false;
 	}
 
-	decode_.set_c(c);	// set_c 鍐呴儴浼氶噴鏀句笂涓涓涓婁笅鏂囷紝鎵浠ラ噸杩炲悗閲嶅缓鏄瀹夊叏鐨
+	decode_.set_c(c);	// set_c 内部会释放上��上下文，�以重连后重建�安全�
 	if (!decode_.Open())
 	{
 		LOGERROR("decode_.Open() failed!");
@@ -58,7 +58,7 @@ bool XDecodeTask::Open(AVCodecParameters* para, int stream_index)
 	if (!para)
 	{
 		LOGERROR("para is null!");
-		return false; // 蹇呴』浼犻掕嗛戝弬鏁
+		return false; // 必须传���参�
 	}
 
 	std::unique_lock<std::mutex> lock(mux_);
@@ -66,15 +66,15 @@ bool XDecodeTask::Open(AVCodecParameters* para, int stream_index)
 	return BuildCodec(para);
 }
 
-// 璐ｄ换閾惧勭悊鍑芥暟
-// 銆愭敞鎰忋戣繖涓鍑芥暟杩愯屽湪"瑙ｅ皝瑁呯嚎绋"閲岋紝鍙鍋氬叆闃燂紝缁濅笉鑳介樆濉
+// 责任链�理函数
+// 【注意�这�函数运�在"解封装线�"里，�做入队，绝不能阻�
 void XDecodeTask::Do(AVPacket* pkt) 
 {
 	if (!pkt) return;
 
-	// 銆愪慨澶嶃戜笉鍐嶇‖缂栫爜 0锛
-	// 鍘熸潵鍐 pkt->stream_index != 0锛屽彧瑕佹祦鐨勯『搴忎笉鏄"瑙嗛戝湪绗 0 璺"锛
-	// 鎴栬呴噸杩炲悗娴佺殑绱㈠紩鍙樹簡锛屾墍鏈夎嗛戝寘閮戒細琚鎮勬倓涓㈡帀
+	// 【修复�不再硬编码 0�
+	// 原来� pkt->stream_index != 0，只要流的顺序不�"视�在� 0 �"�
+	// 或�重连后流的索引变了，所有��包都会�悄悄丢掉
 	if (pkt->stream_index != stream_index_)
 	{
 		return;
@@ -83,22 +83,22 @@ void XDecodeTask::Do(AVPacket* pkt)
 	pkt_list_.Push(pkt);
 }
 
-// 璐ｄ换閾"閲嶇疆"浜嬩欢锛氭柇娴 / 閲嶈繛 / 鍙傛暟鍙樻洿涔嬪悗鐢变笂娓稿箍鎾涓嬫潵
+// 责任�"重置"事件：断� / 重连 / 参数变更之后由上游广�下来
 void XDecodeTask::OnReset()
 {
-	// 銆愪慨澶嶃戞竻鎺夋柇娴佸墠娈嬬暀鐨勫寘銆傚畠浠灞炰簬涓婁竴娈垫祦锛宲ts 宸茬粡鏂灞傦紝
-	// 缁х画鍠傜粰瑙ｇ爜鍣ㄥ彧浼氳姳灞忥紝鑰屼笖瑕佸緢涔呮墠鑳借拷涓婃柊娴
+	// 【修复�清掉断流前残留的包。它�属于上一段流，pts 已经�层，
+	// 继续喂给解码器只会花屏，而且要很久才能追上新�
 	pkt_list_.Clear();
 
 	std::unique_lock<std::mutex> lock(mux_);
-	// 銆愪慨澶嶃戣锋眰 flush锛氱湡姝ｇ殑 avcodec_flush_buffers 浜ょ粰瑙ｇ爜绾跨▼鎵ц岋紝
-	// 杩欐牱涓嶄細鍜屽畠鐨 Send/Recv 鎶㈣В鐮佸櫒涓婁笅鏂
+	// 【修复��求 flush：真正的 avcodec_flush_buffers 交给解码线程执�，
+	// 这样不会和它� Send/Recv 抢解码器上下�
 	need_flush_ = true;
 
-	LOGINFO("XDecodeTask::OnReset: 宸叉竻绌洪槦鍒楋紝绛夊緟瑙ｇ爜绾跨▼ flush");
+	LOGINFO("XDecodeTask::OnReset: 已清空队列，等待解码线程 flush");
 }
 
-// 璐ｄ换閾"鍙傛暟鍙樻洿"浜嬩欢
+// 责任�"参数变更"事件
 void XDecodeTask::OnParamChanged(XPara* para)
 {
 	if (!para || !para->para) return;
@@ -107,18 +107,18 @@ void XDecodeTask::OnParamChanged(XPara* para)
 
 	std::unique_lock<std::mutex> lock(mux_);
 
-	// 娣辨嫹璐濅竴浠藉弬鏁帮細para 鏄涓婃父鐨勪复鏃跺硅薄锛岃繑鍥炲悗灏变笉淇濊瘉鏈夋晥浜
+	// 深拷贝一份参数：para �上游的临时�象，返回后就不保证有效�
 	if (!pending_para_)
 		pending_para_.reset(XPara::Create());
 	avcodec_parameters_copy(pending_para_->para, para->para);
 	if (para->time_base && pending_para_->time_base)
 		*pending_para_->time_base = *para->time_base;
 
-	// 銆愪慨澶嶃戦噸杩炲悗濡傛灉鍒嗚鲸鐜/缂栫爜妗ｄ綅鍙樹簡锛屾棫鐨 AVCodecContext 鏄瑙ｄ笉浜嗘柊娴佺殑锛
-	// 蹇呴』閲嶅缓銆傜疆鏍囧織锛岀敱瑙ｇ爜绾跨▼鑷宸遍噸寤恒
+	// 【修复�重连后如果分辨�/编码档位变了，旧� AVCodecContext �解不了新流的�
+	// 必须重建。置标志，由解码线程�己重建�
 	need_reopen_ = true;
 
-	LOGINFO("XDecodeTask::OnParamChanged: 鏀跺埌鏂板弬鏁帮紝绛夊緟閲嶅缓瑙ｇ爜鍣");
+	LOGINFO("XDecodeTask::OnParamChanged: 收到新参数，等待重建解码�");
 }
 
 void XDecodeTask::ApplyPending()
@@ -128,13 +128,13 @@ void XDecodeTask::ApplyPending()
 	if (need_reopen_)
 	{
 		need_reopen_ = false;
-		need_flush_ = false;	// 閲嶅缓鏈韬灏辩瓑浠蜂簬娓呯┖缂撳啿
+		need_flush_ = false;	// 重建��就等价于清空缓冲
 
 		if (pending_para_)
 		{
-			LOGINFO("XDecodeTask: 瑙嗛戝弬鏁板彉鏇达紝閲嶅缓瑙ｇ爜鍣");
+			LOGINFO("XDecodeTask: 视�参数变更，重建解码�");
 			if (!BuildCodec(pending_para_->para))
-				LOGERROR("XDecodeTask: 閲嶅缓瑙ｇ爜鍣ㄥけ璐");
+				LOGERROR("XDecodeTask: 重建解码器失�");
 			pending_para_.reset();
 		}
 		return;
@@ -143,8 +143,8 @@ void XDecodeTask::ApplyPending()
 	if (need_flush_)
 	{
 		need_flush_ = false;
-		// 銆愪慨澶嶃戝叧閿锛氫笉娓 avcodec 鍐呴儴缂撳啿锛岄噸杩炲悗瀹冧細缁х画鍚愭棫甯с
-		// 鎴栬呭洜涓哄弬鑰冨抚缂哄け鐤鐙傛姤閿
+		// 【修复�关�：不� avcodec 内部缓冲，重连后它会继续吐旧帧�
+		// 或�因为参考帧缺失�狂报�
 		decode_.Flush();
 	}
 }
@@ -156,22 +156,22 @@ int XDecodeTask::DrainFrames()
 	{
 		std::unique_lock<std::mutex> lock(mux_);
 		if (!frame_) break;
-		if (!decode_.Recv(frame_)) break;	// 娌℃湁鏇村氬抚浜嗭紙鍚 EAGAIN锛
+		if (!decode_.Recv(frame_)) break;	// 没有更�帧了（� EAGAIN�
 
 		++n;
-		// TODO: 瑙ｇ爜鍚庣殑 frame 搴旇ョ户缁娌胯矗浠婚摼寰涓嬭蛋锛堥佹樉 / 缂栫爜 / 鎺ㄦ祦锛夛紝
-		//       杩欓噷鍏堝彧缁熻℃暟閲
+		// TODO: 解码后的 frame 应�继�沿责任链�下走（�显 / 编码 / 推流），
+		//       这里先只统�数�
 		std::cout << "@" << std::flush;
 	}
 	return n;
 }
 
-// 绾跨▼涓诲嚱鏁
+// 线程主函�
 void XDecodeTask::Main() 
 {
 	{
 		std::unique_lock<std::mutex> lock(mux_);
-		if (!frame_) // frame娌℃湁琚鐢宠
+		if (!frame_) // frame没有�申�
 		{
 			frame_ = av_frame_alloc();
 		}
@@ -184,43 +184,43 @@ void XDecodeTask::Main()
 
 	while (!is_exit_) 
 	{
-		// 鍏堝勭悊涓婃父鎶曢掕繃鏉ョ殑"閲嶅缓 / flush"璇锋眰
+		// 先�理上游投�过来的"重建 / flush"请求
 		ApplyPending();
 
-		// 銆愪慨澶嶃戞潯浠跺彉閲忕瓑寰咃紝鏈澶氶樆濉 20ms锛
-		// 鍘熷疄鐜版槸 Pop 绔嬪嵆杩斿洖 nullptr + 鑷宸 sleep(1ms) 杞璇
+		// 【修复�条件变量等待，�多阻� 20ms�
+		// 原实现是 Pop 立即返回 nullptr + �� sleep(1ms) ��
 		AVPacket* pkt = pkt_list_.Pop(20);
 		if (!pkt) 
 		{
 			continue;
 		}
 
-		// 銆愪慨澶嶃慐AGAIN 涓嶈兘涓㈠寘锛
-		// 瑙ｇ爜鍣ㄥ唴閮ㄧ紦鍐叉弧鏃 Send 杩斿洖 EAGAIN锛屾ｇ‘鍋氭硶鏄鍏堟妸甯у彇璧拌吘鍑虹┖闂达紝
-		// 鍐嶉噸鍙戝悓涓鍖呫傚師鏉ョ洿鎺 av_packet_free 鎺夛紝绛変簬闅忔満涓㈠抚銆
+		// 【修复�EAGAIN 不能丢包�
+		// 解码器内部缓冲满� Send 返回 EAGAIN，�确做法�先把帧取走腾出空间，
+		// 再重发同�包�原来直� av_packet_free 掉，等于随机丢帧�
 		for (int i = 0; i < 16 && !is_exit_; ++i)
 		{
 			int re = decode_.Send(pkt);
 			if (re == XCODEC_AGAIN)
 			{
 				if (DrainFrames() == 0)
-					break;	// 涓甯ч兘鍙栦笉鍑烘潵锛岃存槑鐪熺殑鍗′綇浜嗭紝鏀惧純杩欎竴鍖呴伩鍏嶆诲惊鐜
-				continue;	// 鑵惧嚭绌洪棿鍚庨噸鍙
+					break;	// �帧都取不出来，�明真的卡住了，放弃这一包避免�循�
+				continue;	// 腾出空间后重�
 			}
 			break;
 		}
 
-		av_packet_free(&pkt); // 鍚庨潰浣跨敤鏅鸿兘鎸囬拡鑷鍔ㄩ噴鏀
+		av_packet_free(&pkt); // 后面使用智能指针�动释�
 
-		// 銆愪慨澶嶃戞瘡涓鍖呬箣鍚庨兘鎶婂唴閮ㄧ紦鍐叉娊骞层
-		// 鍘熷疄鐜颁竴涓鍖呭彧 Recv 涓娆★細涓涓鍖呰В鍑哄氬抚鏃讹紝澶氬嚭鏉ョ殑甯т細绉鍘嬪湪
-		// 瑙ｇ爜鍣ㄥ唴閮锛岃〃鐜颁负鐢婚潰寤惰繜瓒婃潵瓒婂ぇ锛屾渶鍚 Send 涓鐩 EAGAIN銆
+		// 【修复�每�包之后都把内部缓冲抽干�
+		// 原实现一�包只 Recv �次：��包解出�帧时，多出来的帧会�压在
+		// 解码器内�，表现为画面延迟越来越大，最� Send �� EAGAIN�
 		DrainFrames();
 	}
 
 	{
 		std::unique_lock<std::mutex> lock(mux_);
 		if (frame_)
-			av_frame_free(&frame_); // 绾跨▼缁撴潫鏃堕噴鏀 frame
+			av_frame_free(&frame_); // 线程结束时释� frame
 	}
 }

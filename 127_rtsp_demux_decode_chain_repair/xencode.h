@@ -1,24 +1,27 @@
-ï»¿#pragma once
+#pragma once
 
-// ã€ä¿®å¤-ä¾èµ–ã€‘åŸæ¥è¿™é‡Œé‡å¤å‰ç½®å£°æ˜äº† AVCodecContext/AVPacket/AVFrameï¼Œ
-// å…¶ä¸­ AVPacket è¿˜å†™äº†ä¸¤éï¼›è¿™äº›å£°æ˜å·²ç»åœ¨ xtools.h é‡Œç»Ÿä¸€ç»´æŠ¤ã€‚
-#include "xtools.h"
-#include "xcodec.h"		// ç›´æ¥åŸºç±» XCodec
+// ¡¾ÒÀÀµ¡¿<vector> ÓÃÓÚ End()£»AVPacket/AVFrame µÄÇ°ÖÃÉùÃ÷À´×Ô xffmpeg_fwd.h¡£
+// Ô­À´ÕâÀïÖØ¸´Ç°ÖÃÉùÃ÷ÁË AVCodecContext/AVPacket/AVFrame£¨AVPacket »¹Ğ´ÁËÁ½±é£©£¬
+// ÒÑÉ¾³ı£ºÖØ¸´ÉùÃ÷Î¬»¤²»µ±Ê±»áºÍÕæÊµ¶¨Òå²»Í¬²½¡£
+#include <vector>
+
+#include "xffmpeg_fwd.h"
+#include "xcodec.h"		// Ö±½Ó»ùÀà XCodec£¨ÒÑ´ø³ö xtools.h£©
 
 class XEncode : public XCodec
 {
 public:
 	///////////////////////////////////////////////
-	/// ç¼–ç æ•°æ® çº¿ç¨‹å®‰å…¨ æ¯æ¬¡æ–°åˆ›å»º AVPacket
-	/// @para frame ç©ºé—´ç”±ç”¨æˆ·ç»´æŠ¤
-	/// @return å¤±è´¥è¿”å› nullptr, è¿”å›çš„ AVPacket ç”¨æˆ·éœ€è¦
-	/// av_packet_free() æ¸…ç†
+	/// ±àÂëÊı¾İ Ïß³Ì°²È« Ã¿´ÎĞÂ´´½¨ AVPacket
+	/// @para frame ¿Õ¼äÓÉÓÃ»§Î¬»¤
+	/// @return Ê§°Ü·µ»Ø nullptr, ·µ»ØµÄ AVPacket ÓÃ»§ĞèÒª
+	/// av_packet_free() ÇåÀí
 	///////////////////////////////////////////////
 	AVPacket* Encode(const AVFrame* frame);
 
 	
 	///////////////////////////////////////////////
-	/// è¿”å›æ‰€æœ‰ç¼–ç ç¼“å†²ä¸­çš„ AVPacket
+	/// ·µ»ØËùÓĞ±àÂë»º³åÖĞµÄ AVPacket
 	///////////////////////////////////////////////
 	std::vector<AVPacket*> End();
 };

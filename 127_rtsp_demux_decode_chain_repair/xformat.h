@@ -1,56 +1,61 @@
-ï»¿#pragma once
+#pragma once
 
-// ã€ä¿®å¤-ä¾èµ–ã€‘è¿™é‡Œåªéœ€è¦ xtools.hï¼š
-//   Â· std::mutex / std::atomic / std::shared_ptr éƒ½ç”± xtools.h ç»Ÿä¸€å¼•å…¥
-//   Â· AVFormatContext / AVCodecParameters / AVCodecContext å·²åœ¨ xtools.h å‰ç½®å£°æ˜
-//   Â· PrintErr / BERR åŸæ¥æ˜¯æœ¬æ–‡ä»¶é‡Œåˆå£°æ˜äº†ä¸€éï¼ˆå’Œ xcodec.h é‡å¤ï¼‰ï¼Œ
-//     å®šä¹‰å´åœ¨ xcodec.cpp â€”â€” å…¸å‹çš„"å£°æ˜ä¸å®ç°åˆ†å±…ä¸¤åœ°"ï¼Œ
-//     ä»»ä½•åª include xformat.h çš„æ–‡ä»¶éƒ½å¯èƒ½é“¾æ¥å¤±è´¥ã€‚ç°å·²æ”¶å£åˆ° xtools.hã€‚
+// ¡¾ÒÀÀµ¡¿Ö» include ±¾ÎÄ¼ş×Ô¼ºÓÃµ½µÄ¶«Î÷£º
+//   ¡¤ <memory>  ¡ª¡ª CopyVideoPara() ·µ»Ø std::shared_ptr<XPara>£¨Ö®Ç°È±µÄ¾ÍÊÇÕâÒ»ĞĞ£©
+//   ¡¤ <mutex>   ¡ª¡ª mux_
+//   ¡¤ <atomic>  ¡ª¡ª time_out_ms_ / is_connected_ µÈ¿çÏß³Ì±êÖ¾
+//   ¡¤ "xtools.h" ¡ª¡ª XPara¡¢PrintErr¡¢ÈÕÖ¾¡¢NowMs ÕâĞ©¹¤¾ßÉèÊ©
+//   AVFormatContext / AVCodecParameters / AVCodecContext ÓÉ xtools.h ´ø³öµÄ
+//   xffmpeg_fwd.h Ìá¹©Ç°ÖÃÉùÃ÷£¬±¾ÎÄ¼ş²»ĞèÒª include ÈÎºÎ FFmpeg Í·¡£
+#include <atomic>
+#include <memory>
+#include <mutex>
+
 #include "xtools.h"
 
-// ã€æ³¨æ„ã€‘è¿™ä¸ªç»“æ„ä½“åªæ˜¯ AVRational çš„ 1:1 å¤åˆ»ï¼ˆ{num, den}ï¼‰ï¼Œ
-// ä¹‹æ‰€ä»¥ä¸ç›´æ¥ç”¨ AVRationalï¼Œæ˜¯ä¸ºäº†è®©å¤´æ–‡ä»¶ä¸å¿… include libavutil/rational.hï¼Œ
-// ä¿æŒ"å¤´æ–‡ä»¶é›¶ FFmpeg ä¾èµ–"è¿™æ¡è§„åˆ™ã€‚ä¸¤è€…å†…å­˜å¸ƒå±€ä¸€è‡´ï¼Œå¯ä»¥å®‰å…¨èµ‹å€¼ã€‚
-struct XRational { // 1:1 å¤åˆ» 
+// ¡¾×¢Òâ¡¿Õâ¸ö½á¹¹ÌåÖ»ÊÇ AVRational µÄ 1:1 ¸´¿Ì£¨{num, den}£©£¬
+// Ö®ËùÒÔ²»Ö±½ÓÓÃ AVRational£¬ÊÇÎªÁËÈÃÍ·ÎÄ¼ş²»±Ø include libavutil/rational.h£¬
+// ±£³Ö"Í·ÎÄ¼şÁã FFmpeg ÒÀÀµ"ÕâÌõ¹æÔò¡£Á½ÕßÄÚ´æ²¼¾ÖÒ»ÖÂ£¬¿ÉÒÔ°²È«¸³Öµ¡£
+struct XRational { // 1:1 ¸´¿Ì 
 	int num;	// Numerator
 	int den;	// Denominator
 };
 
 /// <summary>
-/// å°è½¬å’Œè§£å°è½¬çš„åŸºç±»
+/// ·â×ªºÍ½â·â×ªµÄ»ùÀà
 ///
-/// ã€æœ¬æ–‡ä»¶çš„é—®é¢˜ä¸ä¿®å¤ã€‘
-///  1. is_connected_ / last_time_ms_ / time_out_ms_ è¿™ä¸‰ä¸ª"è·¨çº¿ç¨‹å¯è§çš„æ ‡å¿—"
-///     åŸæ¥æ˜¯æ™®é€šæˆå‘˜ï¼šè§£å°è£…çº¿ç¨‹å†™ã€è¶…æ—¶å›è°ƒå†™ã€åˆ«çš„çº¿ç¨‹å¯èƒ½è¯»ï¼Œå…¨æ˜¯æ•°æ®ç«äº‰
-///     â†’ æ”¹æˆ std::atomicï¼Œè¯­ä¹‰å’Œå¼€é”€éƒ½æ­£ç¡®
-///  2. CopyVideoPara() åœ¨åŠ é”ä¹‹å‰å°±è¯»äº† video_index_ï¼Œç­‰äºé”äº†ä¸ªå¯‚å¯ â†’ ç§»åˆ°é”å†…
-///  3. set_c(c) æ²¡æœ‰"åŒä¸€ä¸ªä¸Šä¸‹æ–‡"çš„åˆ¤æ–­ï¼Œé‡å¤è®¾ç½®ä¼šæŠŠåˆšæ‰“å¼€çš„ä¸Šä¸‹æ–‡å…³æ‰ â†’ åŠ åˆ¤æ–­
-///  4. è¶…æ—¶å›è°ƒæ˜¯åœ¨ av_read_frame / avformat_open_input å†…éƒ¨è¢«è°ƒç”¨çš„ï¼Œ
-///     æ­¤æ—¶è°ƒç”¨æ–¹æ­£æŒç€ mux_ â€”â€” å›è°ƒé‡Œç»å¯¹ä¸èƒ½å»æ‹¿ mux_ï¼Œå¦åˆ™è‡ªæ­»é”ï¼ˆåŠ æ³¨é‡Šçº¦å®šï¼‰
+/// ¡¾±¾ÎÄ¼şµÄÎÊÌâÓëĞŞ¸´¡¿
+///  1. is_connected_ / last_time_ms_ / time_out_ms_ ÕâÈı¸ö"¿çÏß³Ì¿É¼ûµÄ±êÖ¾"
+///     Ô­À´ÊÇÆÕÍ¨³ÉÔ±£º½â·â×°Ïß³ÌĞ´¡¢³¬Ê±»Øµ÷Ğ´¡¢±ğµÄÏß³Ì¿ÉÄÜ¶Á£¬È«ÊÇÊı¾İ¾ºÕù
+///     ¡ú ¸Ä³É std::atomic£¬ÓïÒåºÍ¿ªÏú¶¼ÕıÈ·
+///  2. CopyVideoPara() ÔÚ¼ÓËøÖ®Ç°¾Í¶ÁÁË video_index_£¬µÈÓÚËøÁË¸ö¼ÅÄ¯ ¡ú ÒÆµ½ËøÄÚ
+///  3. set_c(c) Ã»ÓĞ"Í¬Ò»¸öÉÏÏÂÎÄ"µÄÅĞ¶Ï£¬ÖØ¸´ÉèÖÃ»á°Ñ¸Õ´ò¿ªµÄÉÏÏÂÎÄ¹Øµô ¡ú ¼ÓÅĞ¶Ï
+///  4. ³¬Ê±»Øµ÷ÊÇÔÚ av_read_frame / avformat_open_input ÄÚ²¿±»µ÷ÓÃµÄ£¬
+///     ´ËÊ±µ÷ÓÃ·½Õı³Ö×Å mux_ ¡ª¡ª »Øµ÷Àï¾ø¶Ô²»ÄÜÈ¥ÄÃ mux_£¬·ñÔò×ÔËÀËø£¨¼Ó×¢ÊÍÔ¼¶¨£©
 /// </summary>
 class XFormat
 {
 public:
 	/// <summary>
-	/// å¤åˆ¶å‚æ•°ï¼Œçº¿ç¨‹å®‰å…¨
+	/// ¸´ÖÆ²ÎÊı£¬Ïß³Ì°²È«
 	/// </summary>
-	/// <param name="stream_index">å¯¹åº”c_streams ä¸‹æ ‡</param>
-	/// <param name="dst">è¾“å‡ºå‚æ•°</param>
-	/// <returns>æ˜¯å¦æˆåŠŸ</returns>
+	/// <param name="stream_index">¶ÔÓ¦c_streams ÏÂ±ê</param>
+	/// <param name="dst">Êä³ö²ÎÊı</param>
+	/// <returns>ÊÇ·ñ³É¹¦</returns>
 	bool CopyPara(int stream_index, AVCodecParameters* dst);
 	bool CopyPara(int stream_index, AVCodecContext* dst);
 	
-	// è¿”å›æ™ºèƒ½æŒ‡é’ˆï¼Œå¤åˆ¶è§†é¢‘å‚æ•°
+	// ·µ»ØÖÇÄÜÖ¸Õë£¬¸´ÖÆÊÓÆµ²ÎÊı
 	std::shared_ptr<XPara> CopyVideoPara();
 
 	/// <summary>
-	/// è®¾ç½®ä¸Šä¸‹æ–‡ï¼Œå¹¶ä¸”æ¸…ç†ä¸Šæ¬¡è®¾ç½®çš„å€¼ï¼Œå¦‚æœä¼ é€’NULLç›¸å½“äº
-	/// å…³é—­ä¸Šä¸‹æ–‡ï¼Œçº¿ç¨‹å®‰å…¨
+	/// ÉèÖÃÉÏÏÂÎÄ£¬²¢ÇÒÇåÀíÉÏ´ÎÉèÖÃµÄÖµ£¬Èç¹û´«µİNULLÏàµ±ÓÚ
+	/// ¹Ø±ÕÉÏÏÂÎÄ£¬Ïß³Ì°²È«
 	/// </summary>
-	/// <param name="c">å…¨å±€ä¸Šä¸‹æ–‡</param>
+	/// <param name="c">È«¾ÖÉÏÏÂÎÄ</param>
 	void set_c(AVFormatContext* c);
 
-	/// å…³é—­å¹¶é‡Šæ”¾ä¸Šä¸‹æ–‡ï¼ˆç­‰ä»·äº set_c(nullptr)ï¼Œè¯­ä¹‰æ›´æ¸…æ¥šï¼‰
+	/// ¹Ø±Õ²¢ÊÍ·ÅÉÏÏÂÎÄ£¨µÈ¼ÛÓÚ set_c(nullptr)£¬ÓïÒå¸üÇå³ş£©
 	void Close() { set_c(nullptr); }
 	
 	int audio_index() { return audio_index_; }
@@ -59,72 +64,72 @@ public:
 	XRational audio_time_base() { return audio_time_base_; }
 	int video_codec_id() {	return video_codec_id_; }
 
-	// æ ¹æ® timebase æ¢ç®—æ—¶é—´
+	// ¸ù¾İ timebase »»ËãÊ±¼ä
 	bool RescaleTime(AVPacket* pkt, long long offset_pts, XRational time_base);
 	
-	// è®¾å®šè¶…æ—¶æ—¶é—´
+	// Éè¶¨³¬Ê±Ê±¼ä
 	void set_time_out_ms(int ms);
 
-	// é‡ç½®è¶…æ—¶è®¡æ—¶èµ·ç‚¹ï¼ˆæ‰“å¼€è¿æ¥ / é‡è¿æˆåŠŸåè°ƒç”¨ï¼‰
+	// ÖØÖÃ³¬Ê±¼ÆÊ±Æğµã£¨´ò¿ªÁ¬½Ó / ÖØÁ¬³É¹¦ºóµ÷ÓÃ£©
 	void ResetTimeout() { last_time_ms_ = NowMs(); }
 
 	/// <summary>
-	/// ç»‘å®š"å¤–éƒ¨è¦æ±‚é€€å‡º"çš„æ ‡å¿—ï¼ˆé€šå¸¸æ˜¯ XThread::is_exit_ï¼‰
-	/// ã€æ–°å¢ã€‘åŸæ¥ Stop() åªèƒ½ç½®æ ‡å¿—åå¹²ç­‰ joinï¼Œ
-	/// è€Œçº¿ç¨‹å¯èƒ½æ­£é˜»å¡åœ¨ av_read_frame é‡Œï¼Œåªæœ‰è¶…æ—¶åˆ°äº†æ‰é†’ â€”â€”
-	/// ä¸€æ¬¡ Stop è¦ç­‰ä¸€ä¸ªå®Œæ•´çš„è¯»è¶…æ—¶ã€‚
-	/// ç»‘å®šä¹‹åï¼Œé€€å‡ºè¯·æ±‚å¯ä»¥ç›´æ¥ä»ä¸­æ–­å›è°ƒé‡Œæ‰“æ–­é˜»å¡çš„ I/Oã€‚
-	/// å¿…é¡»åœ¨å¼€å§‹è¯»å–ä¹‹å‰è°ƒç”¨ï¼ˆä¸è¦åœ¨è¯»å–è¿‡ç¨‹ä¸­åå¤æ”¹ç»‘ï¼‰ã€‚
+	/// °ó¶¨"Íâ²¿ÒªÇóÍË³ö"µÄ±êÖ¾£¨Í¨³£ÊÇ XThread::is_exit_£©
+	/// ¡¾ĞÂÔö¡¿Ô­À´ Stop() Ö»ÄÜÖÃ±êÖ¾ºó¸ÉµÈ join£¬
+	/// ¶øÏß³Ì¿ÉÄÜÕı×èÈûÔÚ av_read_frame Àï£¬Ö»ÓĞ³¬Ê±µ½ÁË²ÅĞÑ ¡ª¡ª
+	/// Ò»´Î Stop ÒªµÈÒ»¸öÍêÕûµÄ¶Á³¬Ê±¡£
+	/// °ó¶¨Ö®ºó£¬ÍË³öÇëÇó¿ÉÒÔÖ±½Ó´ÓÖĞ¶Ï»Øµ÷Àï´ò¶Ï×èÈûµÄ I/O¡£
+	/// ±ØĞëÔÚ¿ªÊ¼¶ÁÈ¡Ö®Ç°µ÷ÓÃ£¨²»ÒªÔÚ¶ÁÈ¡¹ı³ÌÖĞ·´¸´¸Ä°ó£©¡£
 	/// </summary>
 	void BindAbortFlag(std::atomic<bool>* flag) { abort_flag_ = flag; }
 
-	// åˆ¤æ–­æ˜¯å¦è¶…æ—¶
-	// ã€é‡è¦çº¦å®šã€‘æœ¬å‡½æ•°ä¼šè¢« FFmpeg ä»¥ä¸­æ–­å›è°ƒçš„å½¢å¼åœ¨ av_read_frame /
-	// avformat_open_input å†…éƒ¨è°ƒç”¨ï¼Œæ­¤æ—¶è°ƒç”¨æ–¹æ­£æŒæœ‰ mux_ã€‚
-	// æ‰€ä»¥æœ¬å‡½æ•°ï¼ˆä»¥åŠå®ƒè°ƒç”¨çš„æ‰€æœ‰ä¸œè¥¿ï¼‰ç»å¯¹ä¸èƒ½å»æ‹¿ mux_ï¼Œå¦åˆ™å¿…æ­»é”ã€‚
+	// ÅĞ¶ÏÊÇ·ñ³¬Ê±
+	// ¡¾ÖØÒªÔ¼¶¨¡¿±¾º¯Êı»á±» FFmpeg ÒÔÖĞ¶Ï»Øµ÷µÄĞÎÊ½ÔÚ av_read_frame /
+	// avformat_open_input ÄÚ²¿µ÷ÓÃ£¬´ËÊ±µ÷ÓÃ·½Õı³ÖÓĞ mux_¡£
+	// ËùÒÔ±¾º¯Êı£¨ÒÔ¼°Ëüµ÷ÓÃµÄËùÓĞ¶«Î÷£©¾ø¶Ô²»ÄÜÈ¥ÄÃ mux_£¬·ñÔò±ØËÀËø¡£
 	bool IsTimeout() 
 	{
-		// å¤–éƒ¨è¦æ±‚é€€å‡ºï¼šç«‹åˆ»ä¸­æ–­ï¼Œè®©é˜»å¡ä¸­çš„ I/O è¿”å›ï¼ŒStop() ä¸ç”¨å¹²ç­‰è¶…æ—¶
+		// Íâ²¿ÒªÇóÍË³ö£ºÁ¢¿ÌÖĞ¶Ï£¬ÈÃ×èÈûÖĞµÄ I/O ·µ»Ø£¬Stop() ²»ÓÃ¸ÉµÈ³¬Ê±
 		if (abort_flag_ && abort_flag_->load(std::memory_order_relaxed))
 			return true;
 
 		const int to = time_out_ms_.load(std::memory_order_relaxed);
-		if (to <= 0) return false;	// æ²¡è®¾è¶…æ—¶å°±ä¸åˆ¤æ–­
+		if (to <= 0) return false;	// Ã»Éè³¬Ê±¾Í²»ÅĞ¶Ï
 
 		const long long now = NowMs();
 		const long long last = last_time_ms_.load(std::memory_order_relaxed);
-		if (now - last > to) // è¶…æ—¶
+		if (now - last > to) // ³¬Ê±
 		{
-			last_time_ms_ = now; // ä¸æ˜¯ä¸€ç›´è¶…æ—¶
-			// å¦‚æœè¶…æ—¶å°±è®¤ä¸ºè¿æ¥æ–­å¼€
+			last_time_ms_ = now; // ²»ÊÇÒ»Ö±³¬Ê±
+			// Èç¹û³¬Ê±¾ÍÈÏÎªÁ¬½Ó¶Ï¿ª
 			is_connected_ = false;
 			return true;
 		}
 		return false;
 	}
 
-	// åˆ¤æ–­æ˜¯å¦è¿æ¥æˆåŠŸ
-	// ã€ä¿®å¤ã€‘è¯» atomicï¼ŒåŸæ¥æ˜¯è£¸ bool
+	// ÅĞ¶ÏÊÇ·ñÁ¬½Ó³É¹¦
+	// ¡¾ĞŞ¸´¡¿¶Á atomic£¬Ô­À´ÊÇÂã bool
 	bool is_connected() const { return is_connected_.load(std::memory_order_acquire); }
 
 protected:
-	// ç»™æŒ‡å®šä¸Šä¸‹æ–‡å®‰è£…è¶…æ—¶ä¸­æ–­å›è°ƒ
+	// ¸øÖ¸¶¨ÉÏÏÂÎÄ°²×°³¬Ê±ÖĞ¶Ï»Øµ÷
 	void ApplyInterrupt(AVFormatContext* c);
 
-	// ã€ä¿®å¤ã€‘ä¸‰ä¸ªè·¨çº¿ç¨‹æ ‡å¿—å…¨éƒ¨æ”¹æˆåŸå­é‡ã€‚
-	// atomic<int>/atomic<long long>/atomic<bool> ä¸åŸæœ‰ç”¨æ³•å®Œå…¨å…¼å®¹ï¼ˆå¯ç›´æ¥èµ‹å€¼/å‚ä¸è¿ç®—ï¼‰ï¼Œ
-	// æ‰€ä»¥ set_cã€IsTimeout å†…éƒ¨ä»£ç å‡ ä¹ä¸ç”¨æ”¹ã€‚
-	std::atomic<int> time_out_ms_{ 0 };			// è¶…æ—¶æ—¶é—´ æ¯«ç§’
-	std::atomic<long long> last_time_ms_{ 0 };	// ä¸Šæ¬¡æ¥æ”¶åˆ°æ•°æ®çš„æ—¶é—´
-	std::atomic<bool> is_connected_{ false };	// æ˜¯å¦è¿æ¥æˆåŠŸ ç”¨äºåˆ¤æ–­æ–­å¼€é‡è¿
-	std::atomic<bool>* abort_flag_ = nullptr;	// å¤–éƒ¨é€€å‡ºæ ‡å¿—ï¼ˆå¯ä¸ºç©ºï¼‰
+	// ¡¾ĞŞ¸´¡¿Èı¸ö¿çÏß³Ì±êÖ¾È«²¿¸Ä³ÉÔ­×ÓÁ¿¡£
+	// atomic<int>/atomic<long long>/atomic<bool> ÓëÔ­ÓĞÓÃ·¨ÍêÈ«¼æÈİ£¨¿ÉÖ±½Ó¸³Öµ/²ÎÓëÔËËã£©£¬
+	// ËùÒÔ set_c¡¢IsTimeout ÄÚ²¿´úÂë¼¸ºõ²»ÓÃ¸Ä¡£
+	std::atomic<int> time_out_ms_{ 0 };			// ³¬Ê±Ê±¼ä ºÁÃë
+	std::atomic<long long> last_time_ms_{ 0 };	// ÉÏ´Î½ÓÊÕµ½Êı¾İµÄÊ±¼ä
+	std::atomic<bool> is_connected_{ false };	// ÊÇ·ñÁ¬½Ó³É¹¦ ÓÃÓÚÅĞ¶Ï¶Ï¿ªÖØÁ¬
+	std::atomic<bool>* abort_flag_ = nullptr;	// Íâ²¿ÍË³ö±êÖ¾£¨¿ÉÎª¿Õ£©
 
-	AVFormatContext* c_ = nullptr;	// å°è£…è§£å°è£…ä¸Šä¸‹æ–‡
-	std::mutex mux_;	// é’ˆå¯¹c_ä¸Šä¸‹æ–‡èµ„æº äº’æ–¥è®¿é—®
-	// video audio åœ¨ stream ä¸­çš„ç´¢å¼•
-	int audio_index_ = 1;	// éŸ³é¢‘é»˜è®¤å€¼1
-	int video_index_ = 0;	// è§†é¢‘é»˜è®¤å€¼0
-	XRational video_time_base_ = {1,25}; // è§†é¢‘æ—¶é—´åŸºæ•°
-	XRational audio_time_base_ = {1,9000}; // éŸ³é¢‘æ—¶é—´åŸºæ•°
-	int video_codec_id_ = 0;	// è§†é¢‘ç¼–ç å™¨ID
+	AVFormatContext* c_ = nullptr;	// ·â×°½â·â×°ÉÏÏÂÎÄ
+	std::mutex mux_;	// Õë¶Ôc_ÉÏÏÂÎÄ×ÊÔ´ »¥³â·ÃÎÊ
+	// video audio ÔÚ stream ÖĞµÄË÷Òı
+	int audio_index_ = 1;	// ÒôÆµÄ¬ÈÏÖµ1
+	int video_index_ = 0;	// ÊÓÆµÄ¬ÈÏÖµ0
+	XRational video_time_base_ = {1,25}; // ÊÓÆµÊ±¼ä»ùÊı
+	XRational audio_time_base_ = {1,9000}; // ÒôÆµÊ±¼ä»ùÊı
+	int video_codec_id_ = 0;	// ÊÓÆµ±àÂëÆ÷ID
 };

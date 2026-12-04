@@ -1,4 +1,4 @@
-ï»¿#include "xformat.h"	
+#include "xformat.h"	
 #include "xtools.h"
 #include <iostream>
 #include <thread>
@@ -8,26 +8,26 @@ extern "C" {
 #include <libavcodec/avcodec.h>
 }
 
-// é¢„å¤„ç†å‘½ä»¤å¯¼å…¥åº“
-// ã€ä¿®å¤-ä¾èµ–ã€‘avformat/avcodec/avutil çš„ #pragma comment å·²ç»Ÿä¸€æ”¾åœ¨ xtools.h é‡Œï¼Œ
-// è¿™é‡Œä¸å†é‡å¤ã€‚ï¼ˆé‡å¤å£°æ˜ä¸ä¼šæŠ¥é”™ï¼Œä½†ç»Ÿä¸€ä¹‹å"å°‘é“¾æ¥äº†å“ªä¸ªåº“"å¾ˆå¥½æ’æŸ¥ã€‚ï¼‰
-// PrintErr() çš„å£°æ˜ä¹Ÿæ¥è‡ª xtools.h â€”â€” åŸæ–‡ä»¶åœ¨è¿™é‡Œåˆå†™äº†ä¸€é
-// `void PrintErr(int err);`ï¼Œå±äºé‡å¤å£°æ˜ï¼Œå®¹æ˜“å’Œå®ç°ä¸åŒæ­¥ã€‚
+// Ô¤´¦ÀíÃüÁîµ¼Èë¿â
+// ¡¾ĞŞ¸´-ÒÀÀµ¡¿avformat/avcodec/avutil µÄ #pragma comment ÒÑÍ³Ò»·ÅÔÚ xtools.h Àï£¬
+// ÕâÀï²»ÔÙÖØ¸´¡££¨ÖØ¸´ÉùÃ÷²»»á±¨´í£¬µ«Í³Ò»Ö®ºó"ÉÙÁ´½ÓÁËÄÄ¸ö¿â"ºÜºÃÅÅ²é¡££©
+// PrintErr() µÄÉùÃ÷Ò²À´×Ô xtools.h ¡ª¡ª Ô­ÎÄ¼şÔÚÕâÀïÓÖĞ´ÁËÒ»±é
+// `void PrintErr(int err);`£¬ÊôÓÚÖØ¸´ÉùÃ÷£¬ÈİÒ×ºÍÊµÏÖ²»Í¬²½¡£
 
-// è¶…æ—¶ä¸­æ–­å›è°ƒ
-// ã€æ³¨æ„ã€‘FFmpeg ä¼šåœ¨ av_read_frame / avformat_open_input å†…éƒ¨è°ƒç”¨å®ƒï¼Œ
-// ä¹Ÿå°±æ˜¯è¯´è°ƒç”¨æ–¹çš„ mux_ è¿˜é”ç€ã€‚è¿™é‡Œåªèƒ½ç¢°åŸå­é‡ï¼Œä¸èƒ½åŠ ä»»ä½•é”ã€‚
+// ³¬Ê±ÖĞ¶Ï»Øµ÷
+// ¡¾×¢Òâ¡¿FFmpeg »áÔÚ av_read_frame / avformat_open_input ÄÚ²¿µ÷ÓÃËü£¬
+// Ò²¾ÍÊÇËµµ÷ÓÃ·½µÄ mux_ »¹Ëø×Å¡£ÕâÀïÖ»ÄÜÅöÔ­×ÓÁ¿£¬²»ÄÜ¼ÓÈÎºÎËø¡£
 static int TimeoutCallback(void* para)
 {
 	auto xf = (XFormat*)para;
-	if (xf->IsTimeout()) return 1;	// å¦‚æœè¶…æ—¶é€€å‡ºRead
+	if (xf->IsTimeout()) return 1;	// Èç¹û³¬Ê±ÍË³öRead
 	// std::cout << "TimeoutCallback" << std::endl;
-	return 0;	// æ­£å¸¸é˜»å¡
+	return 0;	// Õı³£×èÈû
 }
 
-// ã€æ–°å¢ã€‘æŠŠ"å®‰è£…è¶…æ—¶å›è°ƒ"æŠ½å‡ºæ¥ï¼Œè®© XDemux::Open ä¹Ÿèƒ½åœ¨
-// avformat_open_input ä¹‹å‰å°±è£…ä¸Šå›è°ƒï¼ˆåŸæ¥åªæœ‰ set_c é‡Œè£…ï¼Œ
-// æ‰“å¼€ä¸€ä¸ªä¸é€šçš„åœ°å€ä¼šé˜»å¡åˆ°ç³»ç»Ÿ TCP è¶…æ—¶ï¼Œå‡ åç§’éƒ½é€€ä¸å‡ºæ¥ï¼‰
+// ¡¾ĞÂÔö¡¿°Ñ"°²×°³¬Ê±»Øµ÷"³é³öÀ´£¬ÈÃ XDemux::Open Ò²ÄÜÔÚ
+// avformat_open_input Ö®Ç°¾Í×°ÉÏ»Øµ÷£¨Ô­À´Ö»ÓĞ set_c Àï×°£¬
+// ´ò¿ªÒ»¸ö²»Í¨µÄµØÖ·»á×èÈûµ½ÏµÍ³ TCP ³¬Ê±£¬¼¸Ê®Ãë¶¼ÍË²»³öÀ´£©
 void XFormat::ApplyInterrupt(AVFormatContext* c)
 {
 	if (!c) return;
@@ -36,18 +36,18 @@ void XFormat::ApplyInterrupt(AVFormatContext* c)
 }
 
 /// <summary>
-/// å¤åˆ¶å‚æ•°ï¼Œçº¿ç¨‹å®‰å…¨
+/// ¸´ÖÆ²ÎÊı£¬Ïß³Ì°²È«
 /// </summary>
-/// <param name="stream_index">å¯¹åº”c_streams ä¸‹æ ‡</param>
-/// <param name="dst">è¾“å‡ºå‚æ•°</param>
-/// <returns>æ˜¯å¦æˆåŠŸ</returns>
+/// <param name="stream_index">¶ÔÓ¦c_streams ÏÂ±ê</param>
+/// <param name="dst">Êä³ö²ÎÊı</param>
+/// <returns>ÊÇ·ñ³É¹¦</returns>
 bool XFormat::CopyPara(int stream_index, AVCodecParameters* dst)
 {
 	std::unique_lock<std::mutex> lock(mux_);
-	if (!c_) // ä¸Šä¸‹æ–‡æ²¡æœ‰è®¾å®š
+	if (!c_) // ÉÏÏÂÎÄÃ»ÓĞÉè¶¨
 		return false;
-	// ç´¢å¼•ä¸æ­£ç¡® 
-	// å¿…é¡»æ˜¯ >= c_->nb_streams ç­‰äºnb_streams ä¹Ÿä¼šè¶Šç•Œ
+	// Ë÷Òı²»ÕıÈ· 
+	// ±ØĞëÊÇ >= c_->nb_streams µÈÓÚnb_streams Ò²»áÔ½½ç
 	if (stream_index < 0 || stream_index >= c_->nb_streams)
 		return false;
 	auto re = avcodec_parameters_copy(dst, c_->streams[stream_index]->codecpar);
@@ -59,10 +59,10 @@ bool XFormat::CopyPara(int stream_index, AVCodecParameters* dst)
 bool XFormat::CopyPara(int stream_index, AVCodecContext* dst)
 {
 	std::unique_lock<std::mutex> lock(mux_);
-	if (!c_) // ä¸Šä¸‹æ–‡æ²¡æœ‰è®¾å®š
+	if (!c_) // ÉÏÏÂÎÄÃ»ÓĞÉè¶¨
 		return false;
-	// ç´¢å¼•ä¸æ­£ç¡® 
-	// å¿…é¡»æ˜¯ >= c_->nb_streams ç­‰äºnb_streams ä¹Ÿä¼šè¶Šç•Œ
+	// Ë÷Òı²»ÕıÈ· 
+	// ±ØĞëÊÇ >= c_->nb_streams µÈÓÚnb_streams Ò²»áÔ½½ç
 	if (stream_index < 0 || stream_index >= c_->nb_streams)
 		return false;
 	auto re = avcodec_parameters_to_context(dst, c_->streams[stream_index]->codecpar);
@@ -77,9 +77,9 @@ std::shared_ptr<XPara> XFormat::CopyVideoPara()
 	std::shared_ptr<XPara> re;
 	std::unique_lock<std::mutex> lock(mux_);
 
-	// ã€ä¿®å¤ã€‘åŸæ¥ int index = video_index(); æ”¾åœ¨åŠ é”ä¹‹å‰ï¼Œ
-	// è€Œ video_index_ æ­£å¥½æ˜¯è¢« set_c() åœ¨é”å†…æ”¹å†™çš„ â€”â€” é”ç­‰äºæ²¡èµ·ä½œç”¨ã€‚
-	// è¿™é‡ŒæŠŠè¯»å–æŒªè¿›é”å†…ï¼Œå¹¶ä¸”é¢å¤–åš nb_streams è¾¹ç•Œæ£€æŸ¥ã€‚
+	// ¡¾ĞŞ¸´¡¿Ô­À´ int index = video_index(); ·ÅÔÚ¼ÓËøÖ®Ç°£¬
+	// ¶ø video_index_ ÕıºÃÊÇ±» set_c() ÔÚËøÄÚ¸ÄĞ´µÄ ¡ª¡ª ËøµÈÓÚÃ»Æğ×÷ÓÃ¡£
+	// ÕâÀï°Ñ¶ÁÈ¡Å²½øËøÄÚ£¬²¢ÇÒ¶îÍâ×ö nb_streams ±ß½ç¼ì²é¡£
 	if (!c_) return re;
 	int index = video_index_;
 	if (index < 0 || index >= (int)c_->nb_streams) return re;
@@ -90,25 +90,25 @@ std::shared_ptr<XPara> XFormat::CopyVideoPara()
 	return re;
 }
 
-// è®¾ç½®ä¸Šä¸‹æ–‡
+// ÉèÖÃÉÏÏÂÎÄ
 void XFormat::set_c(AVFormatContext* c) 
 {
 	std::unique_lock<std::mutex> lock(mux_);
 
-	// ã€ä¿®å¤ã€‘åŒä¸€ä¸ªä¸Šä¸‹æ–‡é‡å¤è®¾ç½®ç›´æ¥è¿”å›ã€‚
-	// åŸå®ç°ä¼šå…ˆæŠŠ c_ å…³æ‰ï¼ˆé‡Šæ”¾ï¼‰ï¼Œå†æŠŠåŒä¸€ä¸ªæŒ‡é’ˆèµ‹å›å» â€”â€” å¾—åˆ°çš„æ˜¯é‡æŒ‡é’ˆã€‚
+	// ¡¾ĞŞ¸´¡¿Í¬Ò»¸öÉÏÏÂÎÄÖØ¸´ÉèÖÃÖ±½Ó·µ»Ø¡£
+	// Ô­ÊµÏÖ»áÏÈ°Ñ c_ ¹Øµô£¨ÊÍ·Å£©£¬ÔÙ°ÑÍ¬Ò»¸öÖ¸Õë¸³»ØÈ¥ ¡ª¡ª µÃµ½µÄÊÇÒ°Ö¸Õë¡£
 	if (c_ == c) return;
 
-	if (c_) // æ¸…ç†åŸå€¼
+	if (c_) // ÇåÀíÔ­Öµ
 	{
-		if (c_->iformat) // å¦‚æœæ˜¯è¾“å…¥ä¸Šä¸‹æ–‡
+		if (c_->iformat) // Èç¹ûÊÇÊäÈëÉÏÏÂÎÄ
 		{
 			avformat_close_input(&c_);
 		}
-		else if (c_->oformat) // å¦‚æœæ˜¯è¾“å‡ºä¸Šä¸‹æ–‡ 
+		else if (c_->oformat) // Èç¹ûÊÇÊä³öÉÏÏÂÎÄ 
 		{
 			if (c_->pb)
-				avio_closep(&c_->pb); // æ¸…ç†IOä¸Šä¸‹æ–‡
+				avio_closep(&c_->pb); // ÇåÀíIOÉÏÏÂÎÄ
 			avformat_free_context(c_);
 		}
 		else 
@@ -116,9 +116,9 @@ void XFormat::set_c(AVFormatContext* c)
 			avformat_close_input(&c_);
 		}
 	}
-	c_ = c; // ç›´æ¥èµ‹å€¼
+	c_ = c; // Ö±½Ó¸³Öµ
 
-	// å¦‚æœæ˜¯èµ„æºé‡Šæ”¾
+	// Èç¹ûÊÇ×ÊÔ´ÊÍ·Å
 	if (!c_)
 	{
 		is_connected_ = false;
@@ -126,30 +126,30 @@ void XFormat::set_c(AVFormatContext* c)
 	}
 
 	is_connected_ = true;
-	// è®¡æ—¶ ç”¨äºè¶…æ—¶åˆ¤æ–­
+	// ¼ÆÊ± ÓÃÓÚ³¬Ê±ÅĞ¶Ï
 	last_time_ms_ = NowMs();
 
-	// è®¾ç½®è¶…æ—¶å¤„ç†å›è°ƒå‡½æ•°
-	if (time_out_ms_ > 0)  // å¦‚æœè¶…æ—¶æ—¶é—´å¤§äº0
+	// ÉèÖÃ³¬Ê±´¦Àí»Øµ÷º¯Êı
+	if (time_out_ms_ > 0)  // Èç¹û³¬Ê±Ê±¼ä´óÓÚ0
 	{
 		ApplyInterrupt(c_);
 	}
 
-	// ç”¨äºåŒºåˆ†æ˜¯å¦æœ‰éŸ³é¢‘æˆ–è§†é¢‘æµ
-	// åœ¨æµåˆ›å»ºçš„æ—¶å€™ä¸€å®šè¦è®¾ç½®æµå‚æ•°ç±»å‹(AVMEDIA_TYPE_VIDEO/AUDIO)
+	// ÓÃÓÚÇø·ÖÊÇ·ñÓĞÒôÆµ»òÊÓÆµÁ÷
+	// ÔÚÁ÷´´½¨µÄÊ±ºòÒ»¶¨ÒªÉèÖÃÁ÷²ÎÊıÀàĞÍ(AVMEDIA_TYPE_VIDEO/AUDIO)
 	audio_index_ = -1;
 	video_index_ = -1;
 
 	for (int i = 0; i < c_->nb_streams; ++i) 
 	{
-		// è§†é¢‘
+		// ÊÓÆµ
 		if (c_->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) 
 		{
 			video_index_ = i;
-			video_time_base_ = {c_->streams[i]->time_base.num, c_->streams[i]->time_base.den}; // é¡ºä¾¿æŠŠçœŸå®æ—¶é—´åŸºè®°å½•ä¸‹æ¥
+			video_time_base_ = {c_->streams[i]->time_base.num, c_->streams[i]->time_base.den}; // Ë³±ã°ÑÕæÊµÊ±¼ä»ù¼ÇÂ¼ÏÂÀ´
 			video_codec_id_ = c_->streams[i]->codecpar->codec_id;
 		}
-		// éŸ³é¢‘
+		// ÒôÆµ
 		else if (c_->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) 
 		{
 			audio_index_ = i;
@@ -165,21 +165,21 @@ bool XFormat::RescaleTime(AVPacket* pkt, long long offset_pts, XRational time_ba
 	auto out_stream = c_->streams[pkt->stream_index];
 	AVRational in_time_base = {time_base.num, time_base.den};
 
-	// 1. å¤„ç† PTS
+	// 1. ´¦Àí PTS
 	if (pkt->pts != AV_NOPTS_VALUE)
 	pkt->pts = av_rescale_q_rnd(pkt->pts - offset_pts, in_time_base,
 		out_stream->time_base, (AVRounding)(AV_ROUND_NEAR_INF | AV_ROUND_PASS_MINMAX));
 
-	// 2. å¤„ç† DTS
+	// 2. ´¦Àí DTS
 	if (pkt->dts != AV_NOPTS_VALUE)
 	pkt->dts = av_rescale_q_rnd(pkt->dts - offset_pts, in_time_base,
 		out_stream->time_base, (AVRounding)(AV_ROUND_NEAR_INF | AV_ROUND_PASS_MINMAX));
 
-	// 3. å¦‚æœ DTSæ— æ•ˆï¼Œå°è¯•ä½¿ç”¨ PTSè¡¥å¿
+	// 3. Èç¹û DTSÎŞĞ§£¬³¢ÊÔÊ¹ÓÃ PTS²¹³¥
 	if (pkt->dts == AV_NOPTS_VALUE && pkt->pts != AV_NOPTS_VALUE)
 		pkt->dts = pkt->pts;
 
-	// 4. å¦‚æœ PTSä¾ç„¶æ— æ•ˆï¼Œç”¨ DTSè¡¥å¿
+	// 4. Èç¹û PTSÒÀÈ»ÎŞĞ§£¬ÓÃ DTS²¹³¥
 	if (pkt->pts == AV_NOPTS_VALUE && pkt->dts != AV_NOPTS_VALUE)
 		pkt->pts = pkt->dts;
 	
@@ -190,12 +190,12 @@ bool XFormat::RescaleTime(AVPacket* pkt, long long offset_pts, XRational time_ba
 }
 
 
-// è®¾å®šè¶…æ—¶æ—¶é—´
+// Éè¶¨³¬Ê±Ê±¼ä
 void XFormat::set_time_out_ms(int ms)
 {
 	std::unique_lock<std::mutex> lock(mux_); 
 	this->time_out_ms_ = ms;
-	// è®¾å®šå›è°ƒå‡½æ•°ï¼Œå¤„ç†è¶…æ—¶é€€å‡º
+	// Éè¶¨»Øµ÷º¯Êı£¬´¦Àí³¬Ê±ÍË³ö
 	if (c_)
 	{
 		ApplyInterrupt(c_);

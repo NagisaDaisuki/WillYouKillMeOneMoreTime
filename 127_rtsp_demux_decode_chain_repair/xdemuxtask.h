@@ -1,31 +1,34 @@
-ï»¿#pragma once
-#include "xtools.h"
-#include "xdemux.h"
+#pragma once
+#include <memory>		// std::shared_ptr<XPara>
+#include <string>		// url_
+
+#include "xtools.h"		// Ö±½Ó»ùÀà XThread
+#include "xdemux.h"		// ³ÉÔ± XDemux
 class XDemuxTask : public XThread
 {
 public:
-	// ã€ä¿®å¤ã€‘æ´¾ç”Ÿç±»ææ„å¿…é¡»å…ˆ Stop()ã€‚
-	// åŸºç±» XThread çš„ææ„å‡½æ•°æ‰§è¡Œæ—¶ï¼Œæ´¾ç”Ÿç±»æˆå‘˜ï¼ˆdemux_ ç­‰ï¼‰å·²ç»è¢«é”€æ¯ï¼Œ
-	// è¿™æ—¶å€™çº¿ç¨‹è¿˜åœ¨è·‘å°±ä¼šè®¿é—®å·²é‡Šæ”¾å¯¹è±¡ã€‚
+	// ¡¾ĞŞ¸´¡¿ÅÉÉúÀàÎö¹¹±ØĞëÏÈ Stop()¡£
+	// »ùÀà XThread µÄÎö¹¹º¯ÊıÖ´ĞĞÊ±£¬ÅÉÉúÀà³ÉÔ±£¨demux_ µÈ£©ÒÑ¾­±»Ïú»Ù£¬
+	// ÕâÊ±ºòÏß³Ì»¹ÔÚÅÜ¾Í»á·ÃÎÊÒÑÊÍ·Å¶ÔÏó¡£
 	~XDemuxTask() override;
 
-	// é‡è½½çº¿ç¨‹å‡½æ•°
+	// ÖØÔØÏß³Ìº¯Êı
 	void Main() override;
 
 	/// <summary>
-	/// æ‰“å¼€è§£å°è£…
+	/// ´ò¿ª½â·â×°
 	/// </summary>
-	/// <param name="url">rtspåœ°å€</param>
-	/// <param name="timeout_ms">è¯»è¶…æ—¶æ—¶é—´ å•ä½(ms)ï¼›è¿æ¥è¶…æ—¶ä¼šåœ¨æ­¤åŸºç¡€ä¸Šæ”¾å®½</param>
+	/// <param name="url">rtspµØÖ·</param>
+	/// <param name="timeout_ms">¶Á³¬Ê±Ê±¼ä µ¥Î»(ms)£»Á¬½Ó³¬Ê±»áÔÚ´Ë»ù´¡ÉÏ·Å¿í</param>
 	/// <returns></returns>
 	bool Open(std::string url, int timeout_ms = 1000);
 
-	/// å…³é—­è¿æ¥ï¼ˆçº¿ç¨‹å®‰å…¨ï¼Œå†…éƒ¨ä¼šé‡Šæ”¾ä¸Šä¸‹æ–‡å¹¶æŠŠ is_connected_ ç½® falseï¼‰
+	/// ¹Ø±ÕÁ¬½Ó£¨Ïß³Ì°²È«£¬ÄÚ²¿»áÊÍ·ÅÉÏÏÂÎÄ²¢°Ñ is_connected_ ÖÃ false£©
 	void Close() { demux_.Close(); }
 
 	/// <summary>
-	/// å¤åˆ¶è§†é¢‘å‚æ•°, åœ¨ demux_ æˆåŠŸæ‰“å¼€
-	/// åè°ƒç”¨ç›´æ¥å¤åˆ¶è§†é¢‘å‚æ•°
+	/// ¸´ÖÆÊÓÆµ²ÎÊı, ÔÚ demux_ ³É¹¦´ò¿ª
+	/// ºóµ÷ÓÃÖ±½Ó¸´ÖÆÊÓÆµ²ÎÊı
 	/// </summary>
 	/// <returns></returns>
 	std::shared_ptr<XPara> CopyVideoPara() 
@@ -33,20 +36,20 @@ public:
 		return demux_.CopyVideoPara();
 	}
 
-	/// è§†é¢‘æµç´¢å¼•ï¼ˆè§£ç ç«¯ç”¨å®ƒè¿‡æ»¤åŒ…ï¼Œä¸è¦å†ç¡¬ç¼–ç  0ï¼‰
+	/// ÊÓÆµÁ÷Ë÷Òı£¨½âÂë¶ËÓÃËü¹ıÂË°ü£¬²»ÒªÔÙÓ²±àÂë 0£©
 	int video_index() { return demux_.video_index(); }
 
 	bool is_connected() const { return demux_.is_connected(); }
 
 private:
-	/// è¿æ¥ + find_stream_info çš„è¶…æ—¶ï¼ˆè¯»è¶…æ—¶çš„ 3 å€ï¼Œæœ€å°‘ 3 ç§’ï¼‰
+	/// Á¬½Ó + find_stream_info µÄ³¬Ê±£¨¶Á³¬Ê±µÄ 3 ±¶£¬×îÉÙ 3 Ãë£©
 	int ConnectTimeoutMs() const;
-	/// åˆ†ç‰‡ç­‰å¾…ï¼ŒæœŸé—´å¯è¢« Stop() æ‰“æ–­ï¼›è¿”å› false è¡¨ç¤ºå¤–éƒ¨è¦æ±‚é€€å‡º
+	/// ·ÖÆ¬µÈ´ı£¬ÆÚ¼ä¿É±» Stop() ´ò¶Ï£»·µ»Ø false ±íÊ¾Íâ²¿ÒªÇóÍË³ö
 	bool WaitExit(int ms);
-	/// æ–­çº¿åçš„é‡è¿æµç¨‹ï¼ˆé€€é¿ + ä¸ŠæŠ¥æ–°å‚æ•° + å¹¿æ’­é‡ç½®ï¼‰
+	/// ¶ÏÏßºóµÄÖØÁ¬Á÷³Ì£¨ÍË±Ü + ÉÏ±¨ĞÂ²ÎÊı + ¹ã²¥ÖØÖÃ£©
 	bool Reconnect(int& retry);
 
 	XDemux demux_;
 	std::string url_;
-	int timeout_ms_ = 0; // è¶…æ—¶æ—¶é—´
+	int timeout_ms_ = 0; // ³¬Ê±Ê±¼ä
 };

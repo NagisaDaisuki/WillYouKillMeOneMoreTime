@@ -71,6 +71,9 @@
     <ClInclude Include="xsws.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="xffmpeg_fwd.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="xtools.h">
       <Filter>头文件</Filter>
     </ClInclude>

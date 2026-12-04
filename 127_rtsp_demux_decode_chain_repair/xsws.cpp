@@ -1,4 +1,4 @@
-ï»¿#include "xsws.h"
+#include "xsws.h"
 #include <iostream>
 
 extern "C" {
@@ -20,7 +20,7 @@ bool XSws::Scale(const AVFrame* in_frame, AVFrame* out_frame, int dst_w,
 	
 	std::unique_lock<std::mutex> lock(mtx_);
 	
-	// 1. å¦‚æžœè¾“å…¥å‚æ•°å˜äº†ï¼Œé‡æ–°èŽ·å–ä¸Šä¸‹æ–‡
+	// 1. Èç¹ûÊäÈë²ÎÊý±äÁË£¬ÖØÐÂ»ñÈ¡ÉÏÏÂÎÄ
 	if (sws_ctx_ == nullptr ||
 		last_src_w_ != in_frame->width ||
 		last_src_h_ != in_frame->height ||
@@ -47,11 +47,11 @@ bool XSws::Scale(const AVFrame* in_frame, AVFrame* out_frame, int dst_w,
 		last_src_fmt_ = (AVPixelFormat)in_frame->format;
 	}
 
-	// 2. æ£€æŸ¥ç›®æ ‡ Frame æ˜¯å¦å·²ç»åˆ†é…äº†æ­£ç¡®å¤§å°çš„å†…å­˜ï¼Œå¦‚æžœæ²¡æœ‰åˆ™åˆ†é…
+	// 2. ¼ì²éÄ¿±ê Frame ÊÇ·ñÒÑ¾­·ÖÅäÁËÕýÈ·´óÐ¡µÄÄÚ´æ£¬Èç¹ûÃ»ÓÐÔò·ÖÅä
 	if (out_frame->width != dst_w || out_frame->height != dst_h || out_frame->format != dst_fmt)
 	{
 		if (out_frame->data[0]) {
-			av_frame_unref(out_frame); // æ¸…ç†æ—§æ•°æ®
+			av_frame_unref(out_frame); // ÇåÀí¾ÉÊý¾Ý
 		}
 
 		out_frame->width = dst_w;
@@ -65,14 +65,14 @@ bool XSws::Scale(const AVFrame* in_frame, AVFrame* out_frame, int dst_w,
 		}
 	}
 
-	// 3. æ‰§è¡Œç¼©æ”¾è½¬æ¢
+	// 3. Ö´ÐÐËõ·Å×ª»»
 	sws_scale(
 		sws_ctx_,
 		in_frame->data, in_frame->linesize, 0, in_frame->height,
 		out_frame->data, out_frame->linesize
 	);
 	
-	// 4. ç»§æ‰¿æ—¶é—´æˆ³
+	// 4. ¼Ì³ÐÊ±¼ä´Á
 	out_frame->pts = in_frame->pts;
 
 	return true;
